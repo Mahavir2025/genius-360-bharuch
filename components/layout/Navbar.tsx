@@ -9,6 +9,7 @@ import { examInfo } from "@/data/exam";
 const navigation = [
   { label: "Home", href: "/" },
   { label: "Syllabus", href: "/syllabus" },
+  { label: "Hall Ticket", href: "/#hall-ticket" },
 ];
 
 export default function Navbar() {

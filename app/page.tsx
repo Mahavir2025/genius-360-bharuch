@@ -3,6 +3,7 @@ import AnnouncementBar from "@/components/layout/AnnouncementBar";
 import Navbar from "@/components/layout/Navbar";
 import Hero from "@/components/home/Hero";
 import ExamCountdown from "@/components/home/ExamCountdown";
+import HallTicketSection from "@/components/home/hall-ticket/HallTicketSection";
 import CashPrizeSection from "@/components/home/CashPrizeSection";
 import ExamPattern from "@/components/home/ExamPattern";
 import ScholarshipRecognition from "@/components/home/ScholarshipRecognition";
@@ -20,6 +21,7 @@ export default function Home() {
       <main>
         <Hero />
         <ExamCountdown />
+        <HallTicketSection />
         <section
           aria-label="Mahaviraa Scholarship Exam"
           className="px-5 py-6 sm:px-6 sm:py-8 lg:px-8"

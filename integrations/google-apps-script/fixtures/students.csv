@@ -1,0 +1,11 @@
+Sr.,StudentName,Standard,Medium,Batch,Center,MobileNumber,Mother,SeatNo,ExamCenter,ExamClass,DocId,PdfUrl,MergedDocName,Status
+001,Mira Fixture,5,English,Demo A,Teaching Centre A,,,00051,Exam Venue East,Room 1,,https://drive.google.com/file/d/fixture-file-00051/view?resourcekey=0-example,,PDF created at 10:00
+002,Mira Fixture,5,English,Demo A,Teaching Centre A,,,00052,Exam Venue West,Room 2,,https://drive.google.com/open?id=fixture-file-00052,,Document merged and PDF created
+003,કલ્પિત વિદ્યાર્થી,5,Gujarati,Demo B,Teaching Centre B,,,00053,Exam Venue West,Room 3,,https://drive.google.com/uc?id=fixture-file-00053&export=download,,PDF created
+004,Ishan Missing PDF,6,English,Demo C,Teaching Centre C,,,00060,Exam Venue West,Room 3,,,,PDF pending
+005,Diya Invalid PDF,6,Gujarati,Demo C,Teaching Centre C,,,00061,Exam Venue West,Room 3,,https://example.invalid/file/fake,,PDF created
+006,Duplicate Fixture One,7,English,Demo D,Teaching Centre D,,,DUP-01,Exam Venue West,Room 3,,https://drive.google.com/file/d/fixture-file-00061/view,,PDF created
+007,Duplicate Fixture Two,7,English,Demo D,Teaching Centre D,,,dup-01,Exam Venue West,Room 3,,https://drive.google.com/file/d/fixture-file-00062/view,,PDF created
+008,Missing Identifier,7,English,Demo D,Teaching Centre D,,,,Exam Venue West,Room 3,,,,PDF pending
+,,,,,,,,,,,,,,
+009,Numeric Fixture,6,English,Demo C,Teaching Centre E,,,64,Exam Venue East,Room 4,,https://drive.google.com/file/d/fixture-file-00064/view,,PDF created

@@ -20,6 +20,10 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Hall Tickets
+
+Search is available as soon as the portal opens. The local default is mock mode. Use `.env.example` for the Next.js configuration and set the shared ticket retrieval limit in the isolated Apps Script project's **Script Properties**. The default is 10 lookups per rolling 300 seconds. [Hall Ticket setup and redeployment](integrations/google-apps-script/README.md)
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
