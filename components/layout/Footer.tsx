@@ -1,6 +1,7 @@
-import { ArrowUpRight, CalendarDays, Phone } from "lucide-react";
+import { CalendarDays, Phone } from "lucide-react";
 
 import { examInfo } from "@/data/exam";
+import HallTicketLink from "./HallTicketLink";
 
 export default function Footer() {
   const examDate = new Intl.DateTimeFormat("en-IN", {
@@ -80,15 +81,7 @@ export default function Footer() {
                 Syllabus
               </a>
 
-              <a
-                href={examInfo.registrationUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[#E53935] transition-colors duration-200 hover:text-[#C62828]"
-              >
-                Register Now
-                <ArrowUpRight size={14} strokeWidth={2.2} />
-              </a>
+              <HallTicketLink compact className="w-fit" />
             </nav>
           </div>
 

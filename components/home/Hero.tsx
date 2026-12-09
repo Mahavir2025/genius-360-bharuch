@@ -1,6 +1,6 @@
 import Image from "next/image";
-import Link from "next/link";
-import { ArrowRight, CalendarDays } from "lucide-react";
+import { CalendarDays } from "lucide-react";
+import HallTicketLink from "@/components/layout/HallTicketLink";
 import { examInfo } from "@/data/exam";
 
 export default function Hero() {
@@ -63,15 +63,7 @@ export default function Hero() {
 
           {/* Actions */}
           <div className="mt-4 flex w-full flex-col items-center gap-3 sm:mt-5 lg:mt-7 lg:w-auto lg:flex-row lg:items-center">
-            <Link
-              href={examInfo.registrationUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-12 w-full max-w-[340px] items-center justify-center gap-2 rounded-xl bg-red-600 px-6 text-sm font-medium text-white shadow-[0_8px_24px_rgba(229,57,53,0.18)] transition-all hover:bg-red-700 hover:shadow-[0_10px_28px_rgba(229,57,53,0.24)] active:scale-[0.98] sm:px-7 lg:w-auto"
-            >
-              Register Now
-              <ArrowRight size={17} strokeWidth={2.4} aria-hidden="true" />
-            </Link>
+            <HallTicketLink className="w-full max-w-[340px] lg:w-auto" />
 
             <div className="inline-flex min-h-12 w-full max-w-[340px] items-center justify-center gap-2 rounded-xl border border-blue-100 bg-blue-50/70 px-5 text-sm font-bold text-blue-800 lg:w-auto">
               <CalendarDays size={17} strokeWidth={2} aria-hidden="true" />

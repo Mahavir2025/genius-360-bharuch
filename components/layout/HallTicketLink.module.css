@@ -1,0 +1,20 @@
+@media (prefers-reduced-motion: no-preference) {
+  .pulse::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    content: "";
+    animation: hallTicketPulse 1.45s ease-out 3;
+  }
+}
+
+@keyframes hallTicketPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(239 68 68 / 65%);
+  }
+
+  100% {
+    box-shadow: 0 0 0 10px rgb(239 68 68 / 0%);
+  }
+}
