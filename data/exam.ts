@@ -1,3 +1,5 @@
+import examResult from "./exam-result.json" with { type: "json" };
+
 // Update this URL in GitHub when the study materials are published.
 export const studyMaterialsUrl = "";
 
@@ -49,6 +51,6 @@ export const examInfo = {
   },
 
   result: {
-    date: "2026-12-25",
+    date: examResult.date,
   },
 } as const;
