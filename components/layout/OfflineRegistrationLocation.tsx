@@ -9,25 +9,24 @@ const mapEmbedUrl =
 export default function OfflineRegistrationLocation() {
   return (
     <section
-      aria-labelledby="offline-registration-location-title"
+      aria-labelledby="exam-office-location-title"
       className="bg-white px-5 py-10 sm:px-6 sm:py-12 lg:px-8"
     >
       <div className="mx-auto grid w-full max-w-7xl items-center gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#1769E0]">
-            Offline Registration
+            Exam Support
           </p>
 
           <h2
-            id="offline-registration-location-title"
+            id="exam-office-location-title"
             className="mt-2 text-2xl font-bold tracking-tight text-[#101828] sm:text-3xl"
           >
-            Visit Our Registration Centre
+            Mahavir Classes, Bharuch
           </h2>
 
           <p className="mt-3 max-w-xl text-sm leading-6 text-[#667085]">
-            Complete your scholarship exam registration in person at Mahavir
-            Classes, Bharuch.
+            Contact Mahavir Classes for help with the Genius 360° Scholarship Exam.
           </p>
 
           <div className="mt-5 flex items-start gap-3">

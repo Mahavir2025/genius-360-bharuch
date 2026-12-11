@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { CalendarDays, Phone } from "lucide-react";
 
 import { examInfo } from "@/data/exam";
-import HallTicketLink from "./HallTicketLink";
+import ExamResourceLink from "./ExamResourceLink";
 
 export default function Footer() {
   const examDate = new Intl.DateTimeFormat("en-IN", {
@@ -12,7 +13,7 @@ export default function Footer() {
   }).format(new Date(examInfo.examDate));
 
   const whatsappMessage = encodeURIComponent(
-    "Hello, I would like to enquire about registration for the Genius 360° Bharuch Scholarship Exam. Please share the registration details.",
+    "Hello, I have a question about the Genius 360° Bharuch Scholarship Exam.",
   );
 
   const whatsappUrl = `https://wa.me/${examInfo.contact.whatsapp}?text=${whatsappMessage}`;
@@ -35,7 +36,7 @@ export default function Footer() {
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_0.7fr_1fr] lg:gap-12">
           {/* Brand */}
           <div>
-            <a href="/" className="inline-flex flex-col">
+            <Link href="/" className="inline-flex flex-col">
               <span className="text-xl font-extrabold tracking-tight text-[#2046B8]">
                 GENIUS <span className="text-[#E53935]">360°</span>
               </span>
@@ -43,7 +44,7 @@ export default function Footer() {
               <span className="mt-0.5 text-[9px] font-semibold tracking-[0.18em] text-[#667085]">
                 BY MAHAVIR CLASSES
               </span>
-            </a>
+            </Link>
 
             <p className="mt-4 max-w-sm text-sm leading-6 text-[#667085]">
               {examInfo.positioning}. A platform for young learners to challenge
@@ -67,21 +68,21 @@ export default function Footer() {
             <h3 className="text-sm font-bold text-[#101828]">Quick Links</h3>
 
             <nav className="mt-4 flex flex-col gap-3">
-              <a
+              <Link
                 href="/"
                 className="w-fit text-sm text-[#667085] transition-colors duration-200 hover:text-[#1769E0]"
               >
                 Home
-              </a>
+              </Link>
 
-              <a
+              <Link
                 href="/syllabus"
                 className="w-fit text-sm text-[#667085] transition-colors duration-200 hover:text-[#1769E0]"
               >
                 Syllabus
-              </a>
+              </Link>
 
-              <HallTicketLink compact className="w-fit" />
+              <ExamResourceLink compact className="w-fit" />
             </nav>
           </div>
 
@@ -90,7 +91,7 @@ export default function Footer() {
             <h3 className="text-sm font-bold text-[#101828]">Need Help?</h3>
 
             <p className="mt-4 text-sm leading-6 text-[#667085]">
-              Have a question about registration or the exam?
+              Have a question about the exam?
             </p>
 
             {/* Phone */}

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { examInfo } from "@/data/exam";
-import { postExamInfo } from "@/data/post-exam";
-import { getExamLifecycle, getExamUpdateDelay, type ExamLifecycle } from "@/lib/exam-lifecycle";
+import { answerKeyId, focusExamAnchor } from "@/lib/exam-anchor";
+import { useExamLifecycle } from "@/components/layout/ExamLifecycleProvider";
 import PostExamExperience from "./PostExamExperience";
 
 type CountdownValues = {
@@ -21,7 +21,6 @@ const countdownUnits: { key: keyof CountdownValues; label: string }[] = [
 ];
 
 const targetTime = Date.parse(examInfo.examDate);
-const completionTime = Date.parse(postExamInfo.completedAt);
 const formattedDate = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
   month: "long",
@@ -40,41 +39,23 @@ function getCountdown(remainingSeconds: number): CountdownValues {
 }
 
 export default function ExamCountdown() {
-  const [lifecycle, setLifecycle] = useState<ExamLifecycle | null>(null);
+  const lifecycle = useExamLifecycle();
+  const isPostExam = lifecycle?.phase === "POST_EXAM";
 
   useEffect(() => {
-    let timeout: number | undefined;
-    let previous: ExamLifecycle | undefined;
+    if (!isPostExam) return;
 
-    function syncClock() {
-      window.clearTimeout(timeout);
-      if (document.hidden) return;
-
-      const now = Date.now();
-      const next = getExamLifecycle(now, targetTime, completionTime);
-      const previousSeconds = previous?.phase === "UPCOMING" ? previous.remainingSeconds : null;
-      if (previous?.phase !== next.phase ||
-          (next.phase === "UPCOMING" && previousSeconds !== next.remainingSeconds)) {
-        setLifecycle(next);
-      }
-      previous = next;
-
-      const delay = getExamUpdateDelay(now, targetTime, completionTime);
-      if (delay !== null) timeout = window.setTimeout(syncClock, delay);
+    function followAnswerKeyHash() {
+      if (window.location.hash !== "#" + answerKeyId) return;
+      const card = document.getElementById(answerKeyId);
+      if (card) focusExamAnchor(card);
     }
 
-    document.addEventListener("visibilitychange", syncClock);
-    window.addEventListener("pageshow", syncClock);
-    window.addEventListener("focus", syncClock);
-    syncClock();
-
-    return () => {
-      window.clearTimeout(timeout);
-      document.removeEventListener("visibilitychange", syncClock);
-      window.removeEventListener("pageshow", syncClock);
-      window.removeEventListener("focus", syncClock);
-    };
-  }, []);
+    // Cross-page and direct hash navigation can arrive before the card mounts.
+    followAnswerKeyHash();
+    window.addEventListener("hashchange", followAnswerKeyHash);
+    return () => window.removeEventListener("hashchange", followAnswerKeyHash);
+  }, [isPostExam]);
 
   if (!lifecycle) {
     return (
@@ -84,11 +65,11 @@ export default function ExamCountdown() {
     );
   }
 
-  if (lifecycle.phase === "COMPLETED") {
+  if (lifecycle.phase === "POST_EXAM") {
     return <PostExamExperience year={examInfo.examDate.slice(0, 4)} />;
   }
 
-  if (lifecycle.phase === "IN_PROGRESS") {
+  if (lifecycle.phase === "EXAM_DAY") {
     return (
       <section aria-labelledby="exam-in-progress-title" className={sectionClass}>
         <h2 id="exam-in-progress-title" className="text-2xl font-extrabold tracking-tight sm:text-3xl">

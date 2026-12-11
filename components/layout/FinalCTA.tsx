@@ -7,7 +7,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { examInfo } from "@/data/exam";
-import HallTicketLink from "./HallTicketLink";
+import ExamResourceLink from "./ExamResourceLink";
 
 function formatDate(date: string) {
   return new Intl.DateTimeFormat("en-IN", {
@@ -20,7 +20,6 @@ function formatDate(date: string) {
 
 export default function FinalCTA() {
   const examDate = formatDate(examInfo.examDate);
-  const registrationDeadline = formatDate(examInfo.registration.lastDate);
 
   return (
     <section className="relative overflow-hidden bg-[#F8FAFC] py-16 sm:py-20 lg:py-24">
@@ -61,46 +60,24 @@ export default function FinalCTA() {
                 />
 
                 <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-100">
-                  Ready for the Challenge?
+                  Scholarship Exam
                 </span>
               </div>
 
               {/* Heading */}
               <h2 className="mt-5 max-w-2xl text-3xl font-bold leading-[1.12] tracking-tight text-white sm:text-4xl lg:text-[3.25rem]">
-                Give Your Child a Chance to{" "}
-                <span className="text-[#60A5FA]">Shine</span>
+                Genius 360°{" "}
+                <span className="text-[#60A5FA]">Exam Resources</span>
               </h2>
-
-              <p className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                at Genius 360°
-              </p>
 
               {/* Description */}
               <p className="mt-5 max-w-xl text-sm leading-6 text-blue-100/80 sm:text-base sm:leading-7">
-                Take the challenge, demonstrate your potential and be part of
-                Bharuch&apos;s First Big Scholarship Exam.
+                Find official exam resources and contact Mahavir Classes for help.
               </p>
-
-              {/* Deadline */}
-              <div className="mt-7 flex items-start gap-3">
-                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[#60A5FA]">
-                  <CalendarDays size={18} strokeWidth={2} />
-                </div>
-
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-[0.12em] text-blue-100/60">
-                    Registration closes
-                  </p>
-
-                  <p className="mt-1 text-sm font-bold text-white sm:text-base">
-                    {registrationDeadline}
-                  </p>
-                </div>
-              </div>
 
               {/* CTA + help */}
               <div className="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-                <HallTicketLink className="w-full sm:w-auto" />
+                <ExamResourceLink className="w-full sm:w-auto" />
 
                 <a
                   href={`tel:${examInfo.contact.phone}`}
@@ -135,10 +112,6 @@ export default function FinalCTA() {
                     </p>
                   </div>
                 </div>
-
-                <p className="mt-3 text-xs leading-5 text-blue-100/60">
-                  {examInfo.positioning}
-                </p>
               </div>
 
               {/* Quick facts */}
@@ -177,7 +150,7 @@ export default function FinalCTA() {
                   />
 
                   <p className="mt-2 text-xs text-blue-100/55">
-                    Registration Fee
+                    2026 Registration Fee
                   </p>
 
                   <p className="mt-0.5 text-sm font-bold text-white">
