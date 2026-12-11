@@ -6,7 +6,7 @@ export const studyMaterialsUrl = "";
 export const examInfo = {
   name: "Genius 360 Bharuch",
 
-  positioning: "Registration Ends 31 Oct 2026",
+  positioning: "A scholarship exam for young learners in Bharuch",
 
   examDate: "2026-12-13T00:00:00+05:30",
 
@@ -34,7 +34,7 @@ export const examInfo = {
   venue: "At designated Mahavir Classes centres across Bharuch",
 
   registration: {
-    status: "open",
+    status: "closed",
     startDate: null,
     lastDate: "2026-10-31T23:59:59+05:30",
     fee: 200,

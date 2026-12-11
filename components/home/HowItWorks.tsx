@@ -1,6 +1,6 @@
 import {
   BookOpenCheck,
-  ClipboardPenLine,
+  ClipboardList,
   FileCheck2,
   Trophy,
 } from "lucide-react";
@@ -8,10 +8,10 @@ import {
 const steps = [
   {
     number: "01",
-    title: "Register",
+    title: "Know the Exam",
     description:
-      "Complete your registration and secure your spot for the Genius 360° Scholarship Exam.",
-    icon: ClipboardPenLine,
+      "Review the exam format, subjects and eligibility for Genius 360°.",
+    icon: ClipboardList,
   },
   {
     number: "02",
@@ -51,8 +51,7 @@ export default function HowItWorks() {
           </h2>
 
           <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-[#667085] sm:text-base">
-            From registration to recognition, follow a simple journey designed
-            to make your scholarship exam experience easy and clear.
+            Explore the scholarship exam, from preparation to recognition.
           </p>
         </div>
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
-import HallTicketLink from "./HallTicketLink";
+import ExamResourceLink from "./ExamResourceLink";
 
 const navigation = [
   { label: "Home", href: "/" },
@@ -17,20 +17,20 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:h-18 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-1.5 px-3 sm:h-18 sm:px-6 lg:px-8">
         {/* Brand */}
         <Link
           href="/"
           onClick={() => setIsOpen(false)}
-          className="flex min-w-0 items-center"
+          className="flex shrink-0 items-center"
           aria-label="Genius 360° by Mahavir Classes home"
         >
           <div className="leading-none">
-            <span className="block text-lg font-extrabold tracking-tight text-blue-800 sm:text-xl">
+            <span className="block text-[15px] font-extrabold tracking-tight whitespace-nowrap text-blue-800 min-[380px]:text-lg sm:text-xl">
               GENIUS <span className="text-red-600">360°</span>
             </span>
 
-            <span className="mt-0.5 block text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-500 sm:text-[10px]">
+            <span className="mt-0.5 block text-[8px] font-semibold tracking-[0.1em] whitespace-nowrap text-slate-500 uppercase min-[380px]:text-[9px] sm:text-[10px]">
               By Mahavir Classes
             </span>
           </div>
@@ -59,13 +59,13 @@ export default function Navbar() {
           })}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <HallTicketLink compact onClick={() => setIsOpen(false)} />
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <ExamResourceLink compact onClick={() => setIsOpen(false)} />
 
           <button
             type="button"
             onClick={() => setIsOpen((current) => !current)}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 text-slate-800 transition-colors hover:bg-slate-50 lg:hidden"
+            className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-xl border border-slate-200 text-slate-800 transition-colors hover:bg-slate-50 lg:hidden"
             aria-label={isOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={isOpen}
           >
@@ -85,6 +85,7 @@ export default function Navbar() {
             className="mx-auto flex max-w-7xl flex-col px-4 py-3 sm:px-6"
             aria-label="Mobile navigation"
           >
+            <ExamResourceLink compact className="mb-2 w-full" onClick={() => setIsOpen(false)} />
             {navigation.map((item) => {
               const isActive = pathname === item.href;
 

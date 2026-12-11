@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { CalendarDays } from "lucide-react";
-import HallTicketLink from "@/components/layout/HallTicketLink";
+import ExamResourceLink from "@/components/layout/ExamResourceLink";
 import { examInfo } from "@/data/exam";
 
 export default function Hero() {
@@ -9,16 +9,6 @@ export default function Hero() {
       <div className="mx-auto grid max-w-7xl items-center px-4 pb-8 pt-4 sm:px-6 sm:pb-10 sm:pt-5 lg:grid-cols-[0.92fr_1.08fr] lg:gap-2 lg:px-8 lg:pb-10 lg:pt-7">
         {/* Content */}
         <div className="relative z-10 order-2 mx-auto flex w-full max-w-[560px] flex-col items-center text-center lg:order-1 lg:mx-0 lg:items-start lg:py-4 lg:text-left">
-          {/* Positioning badge */}
-          <div className="mb-4 inline-flex max-w-full items-center gap-2 rounded-full border border-red-100 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 sm:mb-5 sm:text-sm">
-            <span
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-600"
-              aria-hidden="true"
-            />
-
-            <span>{examInfo.positioning}</span>
-          </div>
-
           {/* Main heading */}
           <h1 className="max-w-xl text-4xl font-extrabold leading-[1.08] tracking-[-0.035em] text-slate-950 sm:text-5xl lg:text-6xl">
             <span className="text-red-600">Genius 360°</span>
@@ -63,7 +53,7 @@ export default function Hero() {
 
           {/* Actions */}
           <div className="mt-4 flex w-full flex-col items-center gap-3 sm:mt-5 lg:mt-7 lg:w-auto lg:flex-row lg:items-center">
-            <HallTicketLink className="w-full max-w-[340px] lg:w-auto" />
+            <ExamResourceLink className="w-full max-w-[340px] lg:w-auto" />
 
             <div className="inline-flex min-h-12 w-full max-w-[340px] items-center justify-center gap-2 rounded-xl border border-blue-100 bg-blue-50/70 px-5 text-sm font-bold text-blue-800 lg:w-auto">
               <CalendarDays size={17} strokeWidth={2} aria-hidden="true" />

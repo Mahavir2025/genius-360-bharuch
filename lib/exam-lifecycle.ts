@@ -1,27 +1,27 @@
 export type ExamLifecycle =
   | { phase: "UPCOMING"; remainingSeconds: number }
-  | { phase: "IN_PROGRESS" }
-  | { phase: "COMPLETED" };
+  | { phase: "EXAM_DAY" }
+  | { phase: "POST_EXAM" };
 
 export function getExamLifecycle(
   now: number,
   countdownTarget: number,
-  completionTime: number,
+  publicationTime: number,
 ): ExamLifecycle {
-  if (now >= completionTime) return { phase: "COMPLETED" };
-  if (now >= countdownTarget) return { phase: "IN_PROGRESS" };
+  if (now >= publicationTime) return { phase: "POST_EXAM" };
+  if (now >= countdownTarget) return { phase: "EXAM_DAY" };
   return { phase: "UPCOMING", remainingSeconds: Math.ceil((countdownTarget - now) / 1000) };
 }
 
 export function getExamUpdateDelay(
   now: number,
   countdownTarget: number,
-  completionTime: number,
+  publicationTime: number,
 ) {
-  if (now >= completionTime) return null;
-  if (now >= countdownTarget) return completionTime - now;
+  if (now >= publicationTime) return null;
+  if (now >= countdownTarget) return publicationTime - now;
   const untilNextSecond = (countdownTarget - now) % 1000 || 1000;
-  return Math.min(untilNextSecond, completionTime - now);
+  return Math.min(untilNextSecond, publicationTime - now);
 }
 
 export function getClarificationFormUrl(value: string): string | null {

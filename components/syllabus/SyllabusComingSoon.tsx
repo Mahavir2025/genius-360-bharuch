@@ -1,13 +1,13 @@
+import Link from "next/link";
 import {
   ArrowLeft,
   BookOpen,
   CalendarDays,
   CheckCircle2,
-  Clock3,
   FileText,
 } from "lucide-react";
 import { examInfo } from "@/data/exam";
-import HallTicketLink from "@/components/layout/HallTicketLink";
+import ExamResourceLink from "@/components/layout/ExamResourceLink";
 
 function formatDate(date: string) {
   return new Intl.DateTimeFormat("en-IN", {
@@ -20,7 +20,6 @@ function formatDate(date: string) {
 
 export default function SyllabusComingSoon() {
   const examDate = formatDate(examInfo.examDate);
-  const registrationDeadline = formatDate(examInfo.registration.lastDate);
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#F8FAFC]">
@@ -90,7 +89,7 @@ export default function SyllabusComingSoon() {
                 </div>
 
                 {/* Important dates */}
-                <div className="mt-7 grid gap-3 sm:grid-cols-2">
+                <div className="mt-7">
                   {/* Exam Date */}
                   <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-4">
                     <div className="flex items-center gap-3">
@@ -110,37 +109,19 @@ export default function SyllabusComingSoon() {
                     </div>
                   </div>
 
-                  {/* Registration Deadline */}
-                  <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-50 text-[#E53935]">
-                        <Clock3 size={18} strokeWidth={2} />
-                      </div>
-
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#98A2B3]">
-                          Registration Ends
-                        </p>
-
-                        <p className="mt-0.5 text-sm font-bold text-[#101828]">
-                          {registrationDeadline}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
                 </div>
 
                 {/* Actions */}
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                  <HallTicketLink className="w-full sm:w-auto" />
+                  <ExamResourceLink className="w-full sm:w-auto" />
 
-                  <a
+                  <Link
                     href="/"
                     className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#D0D5DD] bg-white px-6 py-3.5 text-sm font-semibold text-[#344054] transition-colors duration-200 hover:bg-[#F8FAFC] sm:w-auto"
                   >
                     <ArrowLeft size={17} strokeWidth={2} />
                     Back to Home
-                  </a>
+                  </Link>
                 </div>
               </div>
 
