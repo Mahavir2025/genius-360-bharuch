@@ -11,6 +11,7 @@ import { pathToFileURL } from "node:url";
 
 export const localHost = "127.0.0.1";
 export const fixtureOrigin = "https://results.example.test";
+export const fixtureCode = "0427";
 const scriptSecret = "1".repeat(64);
 
 export function fixtureRows() {
@@ -52,10 +53,6 @@ const json = (reply, status, value) => {
   reply.end(JSON.stringify(value));
 };
 
-export function fakeToken(challenge, mode = "valid") {
-  return Buffer.from(JSON.stringify({ challenge, mode, nonce: randomUUID() })).toString("base64url");
-}
-
 export async function fixture(t) {
   const toolDir = resolve(process.env.RESULTS_TEST_TOOLS ?? "coverage/results-tools");
   const requireTools = createRequire(resolve(toolDir, "package.json"));
@@ -70,7 +67,7 @@ export async function fixture(t) {
   }
   const client = createClient({ url: redisUrl });
   await client.connect();
-  const state = { rows: fixtureRows(), sheetReads: 0, captchaCalls: 0, sheetStatus: 200, sheetDelay: 100, redisDown: false };
+  const state = { rows: fixtureRows(), sheetReads: 0, sheetStatus: 200, sheetDelay: 100, redisDown: false };
   // Each fixture uses its own prefix, even when a developer supplies a test Redis URL.
   const namespace = randomUUID();
   const web = httpServer(async (request, reply) => {
@@ -93,18 +90,6 @@ export async function fixture(t) {
         await delay(state.sheetDelay);
         return json(reply, state.sheetStatus, { ok: state.sheetStatus === 200, rows: state.rows });
       }
-      if (request.url === "/captcha") {
-        state.captchaCalls++;
-        const { challenge, mode } = JSON.parse(Buffer.from(new URLSearchParams(raw).get("response"), "base64url"));
-        if (mode === "upstream") return json(reply, 503, {});
-        return json(reply, 200, {
-          success: mode !== "invalid",
-          action: mode === "action" ? "wrong_action" : "genius360_result",
-          cdata: mode === "binding" ? "wrong_binding" : challenge,
-          hostname: mode === "hostname" ? "other.example.test" : request.headers["x-fixture-hostname"] ?? state.hostname,
-          challenge_ts: new Date(Date.now() - (mode === "expired" ? 310000 : 10)).toISOString(),
-        });
-      }
       json(reply, 404, {});
     } catch (error) {
       console.error("Fixture error:", error.message);
@@ -122,7 +107,6 @@ export async function fixture(t) {
     const port = await freePort();
     const base = "http://" + localHost + ":" + port;
     const origin = browser ? base : fixtureOrigin;
-    state.hostname = new URL(origin).hostname;
     const child = spawn(process.execPath, [
       "--import", new URL("results-upstreams.mjs", import.meta.url).href,
       "node_modules/next/dist/bin/next", "start", "--hostname", localHost, "--port", String(port),
@@ -131,9 +115,9 @@ export async function fixture(t) {
       env: {
         ...process.env, ...limits, VERCEL: browser ? "" : "1", HALL_TICKET_MODE: "mock",
         RESULTS_FIXTURE_BASE: "http://" + localHost + ":" + webPort,
-        RESULTS_ORIGIN: origin, RESULTS_PUBLICATION: publication, RESULTS_TURNSTILE_SITE_KEY: "fixture-site",
+        RESULTS_ORIGIN: origin, RESULTS_PUBLICATION: publication, RESULTS_FIXTURE_CAPTCHA_CODE: fixtureCode,
         RESULTS_SESSION_SECRET: "2".repeat(64), RESULTS_APPS_SCRIPT_URL: "https://script.google.com/macros/s/FIXTURE/exec",
-        RESULTS_APPS_SCRIPT_SECRET: scriptSecret, RESULTS_TURNSTILE_SECRET: "fixture-secret",
+        RESULTS_APPS_SCRIPT_SECRET: scriptSecret,
         RESULTS_REDIS_URL: "https://results-fixture.upstash.io", RESULTS_REDIS_TOKEN: "fixture-redis-token",
         RESULTS_REDIS_NAMESPACE: namespace,
       },

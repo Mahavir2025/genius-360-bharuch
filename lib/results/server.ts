@@ -2,13 +2,14 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import { isIP } from "node:net";
 import { NextResponse } from "next/server";
 import { publication, ResultError, settings, unavailable, type Settings } from "./config";
-import { verificationAction } from "./contracts";
+import { createChallenge, verifyChallenge } from "./captcha";
+import { captchaDigits, captchaSeconds } from "./contracts";
 import { normalizeSeat, parseSearch, resultFromRow, searchRows, studentFromRow, type SheetRow } from "./domain";
-import { enforceLimits, redis, snapshotRows } from "./storage";
+import { enforceLimits, snapshotRows } from "./storage";
 
 const selectionSeconds = 300;
 const idPattern = /^[\w-]{32}$/;
-const tokenPattern = /^[!-~]{1,2048}$/;
+const captchaPattern = new RegExp("^[0-9]{" + captchaDigits + "}$");
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const sign = (secret: Buffer | string, value: string) =>
@@ -78,13 +79,12 @@ function ipAddress(request: Request, config: Settings): string {
 }
 
 function select(config: Settings, sessionId: string, row: SheetRow) {
-  const challenge = newId();
   const student = studentFromRow(row);
   const message = Buffer.from(JSON.stringify({
-    seat: normalizeSeat(student.seatNumber), fingerprint: fingerprint(row), challenge,
+    seat: normalizeSeat(student.seatNumber), fingerprint: fingerprint(row), nonce: newId(),
     expires: Date.now() + selectionSeconds * 1000,
   })).toString("base64url");
-  return { ...student, challenge, reference: message + "." + privateKey(config, "selection:" + sessionId, message) };
+  return { ...student, reference: message + "." + privateKey(config, "selection:" + sessionId, message) };
 }
 
 function selected(config: Settings, sessionId: string, reference: unknown) {
@@ -94,35 +94,10 @@ function selected(config: Settings, sessionId: string, reference: unknown) {
   if (extra !== undefined || !/^[\w-]+$/.test(message) ||
     !validSignature(signature, privateKey(config, "selection:" + sessionId, message))) throw expired;
   const choice = JSON.parse(Buffer.from(message, "base64url").toString("utf8")) as {
-    seat: string; fingerprint: string; challenge: string; expires: number;
+    seat: string; fingerprint: string; nonce: string; expires: number;
   };
-  if (choice.expires <= Date.now()) throw expired;
+  if (choice.expires <= Date.now() || !idPattern.test(choice.nonce)) throw expired;
   return choice;
-}
-
-async function verifyToken(config: Settings, ip: string, token: string, challenge: string) {
-  // A shared one-use reservation covers concurrent redemption across Siteverify locations.
-  const used = config.namespace + "turnstile:v1:" + hash(token);
-  if (await redis(config, "SET", used, "1", "NX", "EX", selectionSeconds) !== "OK") {
-    throw new ResultError("CAPTCHA_FAILED", 403);
-  }
-  let result;
-  try {
-    const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(4500),
-      body: new URLSearchParams({ secret: config.turnstileSecret, response: token, remoteip: ip }),
-    });
-    if (!response.ok) throw unavailable();
-    result = await response.json();
-  } catch {
-    throw unavailable();
-  }
-  const issued = Date.parse(result.challenge_ts);
-  const now = Date.now();
-  if (result.success !== true || result.hostname !== config.hostname || result.action !== verificationAction ||
-      result.cdata !== challenge || !Number.isFinite(issued) || issued > now + 15_000 || issued <= now - 300_000) {
-    throw new ResultError("CAPTCHA_FAILED", 403);
-  }
 }
 
 async function loadSheet(config: Settings): Promise<SheetRow[]> {
@@ -146,7 +121,7 @@ async function loadSheet(config: Settings): Promise<SheetRow[]> {
   return result.rows;
 }
 
-export async function handleResults(request: Request, operation: "search" | "verify") {
+export async function handleResults(request: Request, operation: "search" | "challenge" | "verify") {
   try {
     if (!publication().open) throw new ResultError("UNPUBLISHED", 403);
     const config = settings();
@@ -176,15 +151,31 @@ export async function handleResults(request: Request, operation: "search" | "ver
       return response;
     }
 
+    if (operation === "challenge") {
+      await enforceLimits(config, [
+        ["challenge:s:" + sid, config.limits.sessionChallenge, captchaSeconds],
+        ["challenge:i:" + address, config.limits.ipChallenge, 60],
+      ]);
+      if (!visitor.valid) throw new ResultError("SELECTION_EXPIRED", 400);
+      const choice = selected(config, visitor.id, (await body(request)).reference);
+      const binding = privateKey(config, "captcha-selection:" + visitor.id, choice.nonce);
+      return json(await createChallenge(config, binding));
+    }
+
     await enforceLimits(config, [
       ["verify:s:" + sid, config.limits.sessionVerify, 300],
       ["verify:i:" + address, config.limits.ipResult, 60],
     ]);
-    const { reference, token } = await body(request);
+    const { reference, challengeId, code } = await body(request);
     if (!visitor.valid) throw new ResultError("SELECTION_EXPIRED", 400);
     const choice = selected(config, visitor.id, reference);
-    if (typeof token !== "string" || !tokenPattern.test(token)) throw new ResultError("CAPTCHA_FAILED", 403);
-    await verifyToken(config, ip, token, choice.challenge);
+    if (typeof challengeId !== "string" || !idPattern.test(challengeId) ||
+        typeof code !== "string" || !captchaPattern.test(code)) {
+      throw new ResultError("CAPTCHA_INPUT", 400);
+    }
+    const binding = privateKey(config, "captcha-selection:" + visitor.id, choice.nonce);
+    const attemptsLeft = await verifyChallenge(config, binding, challengeId, code);
+    if (attemptsLeft !== 0) return json({ error: "CAPTCHA_INCORRECT", attemptsLeft }, 403);
     const match = searchRows(await snapshotRows(config, () => loadSheet(config)), { mode: "seat", query: choice.seat });
     const row = match?.rows[0];
     if (!row || fingerprint(row) !== choice.fingerprint) throw new ResultError("SELECTION_EXPIRED", 400);

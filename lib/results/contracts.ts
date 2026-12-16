@@ -1,11 +1,13 @@
 export const resultsId = "results";
-export const verificationAction = "genius360_result";
+export const captchaDigits = 4;
+export const captchaSeconds = 120;
 export const pendingLabel = "To Be Declared";
 
 export type Student = { name: string; standard: string; seatNumber: string };
-export type Selection = Student & { reference: string; challenge: string };
+export type Selection = Student & { reference: string };
 export type SearchResults = { matches: Selection[]; truncated: boolean };
-export type Publication = { open: boolean; siteKey?: string; refreshIn?: number };
+export type Publication = { open: boolean; refreshIn?: number };
+export type CaptchaChallenge = { id: string; image: string; audio: string };
 export type DeclaredResult = Student & {
   status: "declared";
   marks: number;

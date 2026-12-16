@@ -2,14 +2,12 @@ import type { Publication } from "./contracts";
 
 export function publication(now = Date.now()): Publication {
   const setting = process.env.RESULTS_PUBLICATION ?? "off";
-  const siteKey = process.env.RESULTS_TURNSTILE_SITE_KEY;
-  if (!siteKey) return { open: false };
-  if (setting === "provisional") return { open: true, siteKey };
+  if (setting === "provisional") return { open: true };
   const scheduled = /^provisional@(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d))$/.exec(setting);
   if (!scheduled) return { open: false };
   const startsAt = Date.parse(scheduled[1]);
   if (!Number.isFinite(startsAt)) return { open: false };
-  if (startsAt <= now) return { open: true, siteKey };
+  if (startsAt <= now) return { open: true };
   return { open: false, refreshIn: Math.max(1, Math.ceil((startsAt - now) / 1000)) };
 }
 
@@ -30,7 +28,7 @@ export function settings() {
       !/^[a-f0-9]{64}$/i.test(env.RESULTS_APPS_SCRIPT_SECRET ?? "") ||
       !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(env.RESULTS_APPS_SCRIPT_URL ?? "") ||
       !/^https:\/\/[\w.-]+\.upstash\.io$/.test(env.RESULTS_REDIS_URL ?? "") ||
-      !env.RESULTS_REDIS_TOKEN || !env.RESULTS_TURNSTILE_SECRET ||
+      !env.RESULTS_REDIS_TOKEN ||
       !/^[\w-]{1,50}$/.test(env.RESULTS_REDIS_NAMESPACE ?? "")) throw unavailable();
 
   function limit(name: string, fallback: number) {
@@ -40,17 +38,18 @@ export function settings() {
   }
 
   return {
-    origin, local, hostname: new URL(origin).hostname,
+    origin, local,
     sessionSecret: Buffer.from(env.RESULTS_SESSION_SECRET!, "hex"),
     scriptUrl: env.RESULTS_APPS_SCRIPT_URL!, scriptSecret: env.RESULTS_APPS_SCRIPT_SECRET!,
     redisUrl: env.RESULTS_REDIS_URL!, redisToken: env.RESULTS_REDIS_TOKEN!,
     namespace: "g360:results:" + env.RESULTS_REDIS_NAMESPACE + ":",
-    turnstileSecret: env.RESULTS_TURNSTILE_SECRET,
     limits: {
       sessionSearch: limit("SESSION_SEARCH", 15),
+      sessionChallenge: limit("SESSION_CHALLENGE", 6),
       sessionVerify: limit("SESSION_VERIFY", 10),
       sessionResult: limit("SESSION_RESULT", 5),
       ipSearch: limit("IP_SEARCH", 120),
+      ipChallenge: limit("IP_CHALLENGE", 90),
       ipResult: limit("IP_RESULT", 60),
     },
   };

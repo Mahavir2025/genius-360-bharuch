@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { fixture } from "./results-fixture.mjs";
+import { fixture, fixtureCode } from "./results-fixture.mjs";
 
 const browserPath = process.env.RESULTS_TEST_CHROMIUM ??
   "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -54,15 +54,6 @@ test("desktop and mobile portal, native dialog, fixed template pixels and identi
   const callbacks = new Map();
   let id = 0;
   const exceptions = [];
-  const fakeWidget = [
-    "window.turnstile={",
-    "render(el,o){",
-    ' const b=document.createElement("button"); b.type="button"; b.dataset.fixture="captcha"; b.textContent="Complete fixture security check";',
-    ' b.onclick=()=>o.callback(btoa(JSON.stringify({challenge:o.cData,mode:"valid",nonce:crypto.randomUUID()})).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,""));',
-    ' el.appendChild(b); b.id="fixture-widget"; return b.id; },',
-    "remove(id){document.getElementById(id)?.remove();}",
-    "};",
-  ].join("\n");
   function send(method, params = {}) {
     return new Promise((resolve, reject) => {
       const messageId = ++id;
@@ -88,13 +79,9 @@ test("desktop and mobile portal, native dialog, fixed template pixels and identi
     if (event.method === "Runtime.exceptionThrown") exceptions.push(event.params.exceptionDetails.text);
     if (event.method === "Fetch.requestPaused") {
       const { requestId, request } = event.params;
-      const local = request.url.startsWith(app.base + "/");
-      const turnstile = request.url.startsWith("https://challenges.cloudflare.com/");
+      const local = request.url.startsWith(app.base + "/") || /^data:(image\/png|audio\/wav);/.test(request.url);
       const operation = local ? send("Fetch.continueRequest", { requestId })
-        : turnstile ? send("Fetch.fulfillRequest", {
-          requestId, responseCode: 200, body: Buffer.from(fakeWidget).toString("base64"),
-          responseHeaders: [{ name: "Content-Type", value: "application/javascript" }],
-        }) : send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
+        : send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
       void operation.catch(() => undefined);
     }
   });
@@ -141,11 +128,28 @@ test("desktop and mobile portal, native dialog, fixed template pixels and identi
     await click("#results form button[type=submit]");
     await wait("!!document.querySelector(" + q(select) + ")", "student match");
   }
-  async function verify() {
+  async function verify({ audio = false } = {}) {
     await click(select);
     await wait("document.querySelector('dialog')?.open && document.activeElement.id === " + q(heading.slice(1)), "dialog focus");
-    await wait("!!document.querySelector('[data-fixture=captcha]')", "fixture CAPTCHA");
-    await click("[data-fixture=captcha]");
+    const captchaImage = 'dialog img[src^="data:image/png"]';
+    const captchaInput = "#results-captcha-code";
+    const readyImage = "document.querySelector(" + q(captchaImage) + ")?.naturalWidth === 216";
+    await wait(readyImage, "server-rendered CAPTCHA image");
+    assert.equal(await evaluate("document.querySelector(" + q(captchaInput) + ").inputMode"), "numeric");
+    if (audio) {
+      const oldImage = await evaluate("document.querySelector(" + q(captchaImage) + ").src");
+      await click('dialog button[type="button"]:not([aria-label])');
+      await wait(readyImage + " && document.querySelector(" + q(captchaImage) + ").src !== " + q(oldImage), "refreshed CAPTCHA");
+      assert.ok(await evaluate("(async () => { const media = document.querySelector('dialog audio');" +
+        "await media.play(); media.pause(); return media.duration > 1 && !!document.getElementById(media.getAttribute('aria-labelledby')); })()"));
+      await click(captchaInput);
+      await send("Input.insertText", { text: "9999" });
+      await click("dialog button[type=submit]");
+      await wait("document.querySelector('#results-captcha-notice')?.textContent.includes('Two attempts left')", "incorrect CAPTCHA feedback");
+      assert.equal(await evaluate("document.querySelector(" + q(captchaInput) + ").value"), "");
+    }
+    await click(captchaInput);
+    await send("Input.insertText", { text: fixtureCode });
     await click("dialog button[type=submit]");
   }
 
@@ -178,7 +182,7 @@ test("desktop and mobile portal, native dialog, fixed template pixels and identi
   await find("GUJ090");
   await evaluate('document.querySelector("#results").scrollIntoView({block:"start",behavior:"instant"})');
   await screenshot("desktop-search");
-  await verify();
+  await verify({ audio: true });
   await wait("document.querySelector(" + q(image) + ")?.complete", "desktop result PNG");
   assert.equal(await evaluate("document.querySelector(" + q(heading) + ").innerText"), "Exam Result\nપરીક્ષાનું પરિણામ");
   assert.equal(await evaluate("document.querySelector(" + q(image) + ").alt"),

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { fixture, fakeToken } from "./results-fixture.mjs";
+import { fixture, fixtureCode } from "./results-fixture.mjs";
 
 const byName = (query) => ({ mode: "name", query });
 const bySeat = (query) => ({ mode: "seat", query });
@@ -11,8 +11,15 @@ const select = async (app, query, options) => {
   assert.equal(search.body.matches.length, 1);
   return { student: search.body.matches[0], cookie: options?.cookie ?? search.cookie };
 };
-const verify = (app, { student, cookie }, mode = "valid", options = {}) =>
-  app.request("verify", { reference: student.reference, token: fakeToken(student.challenge, mode) }, { cookie, ...options });
+const issue = (app, { student, cookie }, options = {}) =>
+  app.request("challenge", { reference: student.reference }, { cookie, ...options });
+const redeem = (app, { student, cookie }, challengeId, code = fixtureCode, options = {}) =>
+  app.request("verify", { reference: student.reference, challengeId, code }, { cookie, ...options });
+const verify = async (app, picked, options = {}) => {
+  const challenge = await issue(app, picked, options);
+  assert.equal(challenge.status, 200, JSON.stringify(challenge.body));
+  return redeem(app, picked, challenge.body.id, fixtureCode, options);
+};
 
 test("server publication gate treats off and future as closed, independently of browser time", async (t) => {
   const { state, start } = await fixture(t);
@@ -20,10 +27,10 @@ test("server publication gate treats off and future as closed, independently of 
     const app = await start({ publication });
     assert.equal((await app.request("status")).body.open, false);
     assert.equal((await app.request("search", bySeat("08EM001"), { headers: { Date: "Tue, 30 Dec 2099 00:00:00 GMT" } })).status, 403);
-    assert.equal((await app.request("verify", { token: "fake", reference: "fake" })).status, 403);
+    assert.equal((await app.request("challenge", { reference: "fake" })).status, 403);
+    assert.equal((await app.request("verify", { challengeId: "fake", reference: "fake", code: "0000" })).status, 403);
   }
   assert.equal(state.sheetReads, 0);
-  assert.equal(state.captchaCalls, 0);
   const active = await start({ publication: "provisional@2026-12-15T10:00:00+05:30" });
   assert.equal((await active.request("status")).body.open, true);
 });
@@ -33,7 +40,7 @@ test("search and result API validate formats, student binding, replay and sessio
   const [app, twin] = await Promise.all([start(), start()]);
   const exact = await app.request("search", byName("  ARYA   fixture   "));
   assert.deepEqual(exact.body.matches.map(({ seatNumber }) => seatNumber), ["08EM001", "00008", "SEAT15"]);
-  assert.deepEqual(Object.keys(exact.body.matches[0]).sort(), ["challenge", "name", "reference", "seatNumber", "standard"]);
+  assert.deepEqual(Object.keys(exact.body.matches[0]).sort(), ["name", "reference", "seatNumber", "standard"]);
   assert.equal((await app.request("search", byName("arya fix"))).body.matches.length, 3);
   assert.equal((await app.request("search", byName("મીત્રા"))).body.matches[0].seatNumber, "GUJ090");
   const many = await app.request("search", byName("Journey"));
@@ -45,20 +52,10 @@ test("search and result API validate formats, student binding, replay and sessio
   assert.equal((await app.request("search", bySeat("08em001"), { headers: { origin: "https://bad.invalid" } })).status, 400);
 
   const first = await select(app, " 08em001 ");
-  assert.equal((await twin.request("verify", { reference: first.student.reference }, { cookie: first.cookie })).status, 403);
-  assert.equal((await twin.request("verify", { reference: first.student.reference, token: fakeToken(first.student.challenge) })).status, 400);
-  for (const mode of ["invalid", "action", "hostname", "binding", "expired"]) {
-    assert.equal((await verify(app, first, mode)).status, 403, mode);
-  }
-  const token = fakeToken(first.student.challenge);
-  const redeem = { reference: first.student.reference, token };
-  const simultaneous = await Promise.all([app, twin].map((server) => server.request("verify", redeem, { cookie: first.cookie })));
-  assert.deepEqual(simultaneous.map(({ status }) => status).sort(), [200, 403]);
-  assert.deepEqual(simultaneous.find(({ status }) => status === 200).body, {
+  assert.deepEqual((await verify(twin, first)).body, {
     name: "Arya Fixture", standard: "7", seatNumber: "08EM001", status: "declared", marks: 85, maximum: 100,
     scholarship: null, rank: null,
   });
-  assert.equal(state.captchaCalls, 6);
 
   for (const [seat, expected] of [
     ["00008", { marks: 85, scholarship: "15%", rank: null }],
@@ -75,21 +72,99 @@ test("search and result API validate formats, student binding, replay and sessio
     if (expected.status) assert.equal(Object.hasOwn(response.body, "marks"), false);
   }
   assert.equal((await verify(twin, await select(app, "BADP"))).body.error, "INVALID_MARKS");
-  assert.equal((await verify(twin, await select(app, "08EM001"), "upstream")).status, 503);
   assert.equal(state.sheetReads, 1);
 
   const repeat = await select(app, "08EM001", { ip: "192.0.2.2" });
-  const outcomes = await Promise.all(Array.from({ length: 6 }, (_, index) =>
-    verify(index % 2 ? app : twin, repeat, "valid", { ip: "192.0.2.2" })));
+  const outcomes = [];
+  for (let index = 0; index < 6; index++) {
+    outcomes.push(await verify(index % 2 ? app : twin, repeat, { ip: "192.0.2.2" }));
+  }
   assert.equal(outcomes.filter(({ status }) => status === 200).length, 5);
   assert.ok(outcomes.find(({ status, retry }) => status === 429 && retry > 0));
   const attempts = await select(app, "00008", { ip: "192.0.2.3" });
-  const rejected = await Promise.all(Array.from({ length: 11 }, () => verify(twin, attempts, "invalid", { ip: "192.0.2.3" })));
+  const attemptChallenge = await issue(twin, attempts, { ip: "192.0.2.3" });
+  assert.equal(attemptChallenge.status, 200);
+  const rejected = await Promise.all(Array.from({ length: 11 }, () =>
+    redeem(twin, attempts, attemptChallenge.body.id, "1234", { ip: "192.0.2.3" })));
   assert.equal(rejected.filter(({ status }) => status === 403).length, 10);
   assert.equal(rejected.filter(({ status }) => status === 429).length, 1);
   const browser = { cookie: first.cookie, ip: "192.0.2.4" };
   for (let i = 0; i < 14; i++) assert.equal((await twin.request("search", bySeat("08EM001"), browser)).status, 200);
   assert.equal((await app.request("search", bySeat("08EM001"), browser)).status, 429);
+});
+
+test("numeric CAPTCHA binds media to the session and selection, expires and consumes atomically", async (t) => {
+  const { state, start, client, namespace } = await fixture(t);
+  const [app, twin] = await Promise.all([start(), start()]);
+  const first = await select(app, "08EM001");
+  const other = await select(app, "00008", { cookie: first.cookie });
+  const stranger = await select(app, "08EM001");
+  const initial = await issue(app, first);
+  assert.equal(initial.status, 200);
+  assert.deepEqual(Object.keys(initial.body).sort(), ["audio", "id", "image"]);
+  assert.ok(initial.body.image.startsWith("data:image/png;base64,iVBORw0KGgo"));
+  assert.equal(Buffer.from(initial.body.audio.split(",")[1], "base64").subarray(0, 12).toString("ascii", 8), "WAVE");
+  assert.equal(state.sheetReads, 1);
+
+  const keyPattern = "g360:results:" + namespace + ":captcha:v1:*";
+  const [cacheKey] = await client.keys(keyPattern);
+  const initialTtl = await client.pTTL(cacheKey);
+  assert.ok(initialTtl > 115_000 && initialTtl <= 120_000);
+  const record = JSON.parse(await client.get(cacheKey));
+  assert.deepEqual(Object.keys(record).sort(), ["attempts", "digest", "id"]);
+  assert.match(record.digest, /^[a-f0-9]{64}$/);
+  assert.equal(record.attempts, 0);
+
+  assert.equal((await issue(twin, { ...first, cookie: stranger.cookie })).body.error, "SELECTION_EXPIRED");
+  assert.equal((await redeem(twin, { ...first, cookie: stranger.cookie }, initial.body.id)).body.error, "SELECTION_EXPIRED");
+  assert.equal((await redeem(twin, other, initial.body.id)).body.error, "CAPTCHA_EXPIRED");
+  assert.equal((await redeem(twin, first, initial.body.id, "427")).body.error, "CAPTCHA_INPUT");
+  const wrong = await redeem(twin, first, initial.body.id, "1234");
+  assert.deepEqual(wrong.body, { error: "CAPTCHA_INCORRECT", attemptsLeft: 2 });
+  assert.ok(await client.pTTL(cacheKey) <= initialTtl);
+
+  const refreshed = await issue(twin, first);
+  assert.equal(refreshed.status, 200);
+  assert.notEqual(refreshed.body.id, initial.body.id);
+  assert.equal((await redeem(app, first, initial.body.id)).body.error, "CAPTCHA_EXPIRED");
+  const race = await Promise.all([app, twin].map((instance) => redeem(instance, first, refreshed.body.id)));
+  assert.deepEqual(race.map(({ status }) => status).sort(), [200, 403]);
+  assert.equal(race.find(({ status }) => status === 403).body.error, "CAPTCHA_EXPIRED");
+  assert.equal(await client.exists(cacheKey), 0);
+
+  const locking = await select(app, "00008");
+  const lockChallenge = await issue(twin, locking);
+  assert.equal(lockChallenge.status, 200);
+  const failures = await Promise.all([app, twin, app, twin].map((instance) =>
+    redeem(instance, locking, lockChallenge.body.id, "1234")));
+  assert.ok(failures.every(({ status }) => status === 403));
+  assert.deepEqual(failures.map(({ body }) => body.attemptsLeft ?? body.error).sort(), [1, 2, "CAPTCHA_LOCKED", "CAPTCHA_LOCKED"]);
+  assert.equal((await redeem(twin, locking, lockChallenge.body.id)).body.error, "CAPTCHA_LOCKED");
+
+  const expiring = await select(app, "08EM001");
+  const expiringChallenge = await issue(app, expiring);
+  assert.equal(expiringChallenge.status, 200);
+  for (const entry of await client.keys(keyPattern)) {
+    if (JSON.parse(await client.get(entry)).id === expiringChallenge.body.id) await client.pExpire(entry, 20);
+  }
+  await delay(60);
+  assert.equal((await redeem(twin, expiring, expiringChallenge.body.id)).body.error, "CAPTCHA_EXPIRED");
+});
+
+test("generation and refresh share session and IP limits across instances", async (t) => {
+  const { start } = await fixture(t);
+  const overrides = { RESULTS_LIMIT_SESSION_CHALLENGE: "2", RESULTS_LIMIT_IP_CHALLENGE: "4" };
+  const [app, twin] = await Promise.all([start(overrides), start(overrides)]);
+  const picked = await select(app, "08EM001");
+  assert.equal((await issue(app, picked)).status, 200);
+  assert.equal((await issue(twin, picked)).status, 200);
+  const sessionLimit = await issue(app, picked);
+  assert.equal(sessionLimit.status, 429);
+  assert.ok(sessionLimit.retry >= 1 && sessionLimit.retry <= 120);
+  for (let i = 0; i < 2; i++) assert.equal((await issue(twin, await select(app, "08EM001"))).status, 200);
+  const ipLimit = await issue(twin, await select(app, "08EM001"));
+  assert.equal(ipLimit.status, 429);
+  assert.ok(ipLimit.retry >= 1 && ipLimit.retry <= 60);
 });
 
 test("315 synthetic journeys across two Next.js processes plus a shared Wi-Fi burst", async (t) => {
@@ -103,7 +178,7 @@ test("315 synthetic journeys across two Next.js processes plus a shared Wi-Fi bu
       const start = performance.now();
       const options = { ip: "198.51.100." + (1 + Math.floor((offset + index) / 15)) };
       const picked = await select(apps[index % 2], row[2], options);
-      const result = await verify(apps[(index + 1) % 2], picked, "valid", options);
+      const result = await verify(apps[(index + 1) % 2], picked, options);
       assert.equal(result.status, row[2] === "BADP" ? 503 : 200, row[2]);
       durations.push(performance.now() - start);
       results.push(result.status);
@@ -112,7 +187,6 @@ test("315 synthetic journeys across two Next.js processes plus a shared Wi-Fi bu
   const elapsed = performance.now() - began;
   durations.sort((a, b) => a - b);
   assert.equal(results.length, 315);
-  assert.equal(state.captchaCalls, 315);
   assert.equal(state.sheetReads, 1);
 
   const ip = "203.0.113.99";
@@ -121,7 +195,7 @@ test("315 synthetic journeys across two Next.js processes plus a shared Wi-Fi bu
   assert.equal(search.filter(({ status }) => status === 200).length, 120);
   assert.equal(search.filter(({ status }) => status === 429).length, 6);
   const burst = await Promise.all(search.filter(({ status }) => status === 200).slice(0, 72).map((response, index) =>
-    verify(apps[index % 2], { student: response.body.matches[0], cookie: response.cookie }, "valid", { ip })));
+    verify(apps[index % 2], { student: response.body.matches[0], cookie: response.cookie }, { ip })));
   assert.equal(burst.filter(({ status }) => status === 200).length, 60);
   assert.equal(burst.filter(({ status, retry }) => status === 429 && retry > 0).length, 12);
   t.diagnostic(JSON.stringify({

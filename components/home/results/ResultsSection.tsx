@@ -4,21 +4,22 @@ import Link from "next/link";
 import { ArrowRight, Search, ShieldCheck, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { answerKeyId, focusExamAnchor } from "@/lib/exam-anchor";
-import { resultsId, type SearchResults, type Selection, type StudentResult } from "@/lib/results/contracts";
+import { captchaDigits, captchaSeconds, resultsId, type CaptchaChallenge, type SearchResults, type Selection, type StudentResult } from "@/lib/results/contracts";
 import { useResultPublication } from "./PublicationProvider";
 import ResultPreview, { resultTitle } from "./ResultPreview";
-import TurnstileWidget from "./TurnstileWidget";
 import styles from "./results.module.css";
 
 type Mode = "seat" | "name";
-type Notice = { text: string; retryUntil?: number; startOver?: boolean };
+type Notice = { text: string; code?: string; retryUntil?: number };
 type DialogContent = { selection: Selection } | { result: StudentResult };
 
 const messages: Record<string, string> = {
   INVALID_SEARCH: "Enter a valid seat number or at least three letters from the student's name.",
   UNPUBLISHED: "Results are temporarily closed. Please check back.",
   DUPLICATE_SEAT: "This seat number needs to be checked. Please contact Mahavir Classes.",
-  CAPTCHA_FAILED: "The security check expired or could not be verified. Please try the new check.",
+  CAPTCHA_INPUT: "Enter all four digits.",
+  CAPTCHA_EXPIRED: "This security code has expired or was replaced. Get a new code.",
+  CAPTCHA_LOCKED: "Three incorrect attempts. Get a new code to continue.",
   SELECTION_EXPIRED: "This student selection has expired or changed. Please search again.",
   INVALID_MARKS: "The office is reviewing this result. Please check again later.",
 };
@@ -32,13 +33,15 @@ async function post<T>(path: string, value: object, signal: AbortSignal): Promis
   const data = await response.json();
   if (!response.ok) {
     const retry = Number(response.headers.get("Retry-After"));
-    const text = data.error === "RATE_LIMIT"
-      ? "Too many requests. Please wait " + retry + " seconds before trying again."
-      : messages[data.error] ?? "Results are temporarily unavailable. Please try again shortly.";
+    let text = messages[data.error] ?? "Results are temporarily unavailable. Please try again shortly.";
+    if (data.error === "RATE_LIMIT") text = "Too many requests. Please wait " + retry + " seconds before trying again.";
+    if (data.error === "CAPTCHA_INCORRECT") {
+      text = data.attemptsLeft === 1 ? "Incorrect code. One attempt left." : "Incorrect code. Two attempts left.";
+    }
     throw {
       text,
       retryUntil: retry > 0 ? Date.now() + retry * 1000 : undefined,
-      startOver: data.error === "SELECTION_EXPIRED",
+      code: data.error,
     } satisfies Notice;
   }
   return data;
@@ -60,7 +63,7 @@ function useRetry(notice: Notice | null) {
   return retryUntil > readyAt;
 }
 
-function ResultsForm({ siteKey }: { siteKey: string }) {
+function ResultsForm() {
   const [mode, setMode] = useState<Mode>("seat");
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<SearchResults | null>(null);
@@ -190,24 +193,18 @@ function ResultsForm({ siteKey }: { siteKey: string }) {
       )}
 
       {dialog && (
-        <ResultsDialog content={dialog} siteKey={siteKey} close={close} reset={reset}
+        <ResultsDialog content={dialog} close={close} reset={reset}
           onResult={(result) => setDialog({ result })} />
       )}
     </>
   );
 }
 
-function ResultsDialog({ content, siteKey, close, reset, onResult }: {
-  content: DialogContent; siteKey: string; close: () => void; reset: () => void; onResult: (result: StudentResult) => void;
+function ResultsDialog({ content, close, reset, onResult }: {
+  content: DialogContent; close: () => void; reset: () => void; onResult: (result: StudentResult) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const request = useRef<AbortController | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [widgetKey, setWidgetKey] = useState(0);
-  const [verifying, setVerifying] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const retrying = useRetry(notice);
   const result = "result" in content ? content.result : null;
 
   useEffect(() => {
@@ -216,34 +213,11 @@ function ResultsDialog({ content, siteKey, close, reset, onResult }: {
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      request.current?.abort();
       dialog?.close();
       document.body.style.overflow = overflow;
     };
   }, []);
   useEffect(() => { heading.current?.focus(); }, [result]);
-
-  async function verify(event: FormEvent) {
-    event.preventDefault();
-    if (request.current || !token || retrying || !("selection" in content)) return;
-    const controller = new AbortController();
-    request.current = controller;
-    setNotice(null);
-    setVerifying(true);
-    try {
-      const value = await post<StudentResult>("verify", { reference: content.selection.reference, token }, controller.signal);
-      if (!controller.signal.aborted) onResult(value);
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        setNotice(noticeFrom(error));
-        setToken(null);
-        setWidgetKey((key) => key + 1);
-      }
-    } finally {
-      request.current = null;
-      if (!controller.signal.aborted) setVerifying(false);
-    }
-  }
 
   return (
     <dialog ref={dialogRef} aria-labelledby="results-dialog-title" className={styles.dialog}
@@ -260,26 +234,116 @@ function ResultsDialog({ content, siteKey, close, reset, onResult }: {
             <X aria-hidden="true" className="size-5" />
           </button>
         </header>
-        {"selection" in content && (
-          <form onSubmit={verify} className={styles.challenge} aria-busy={verifying}>
-            <p className="font-extrabold break-words text-[#102e60]">{content.selection.name}</p>
-            <p className="text-sm text-slate-700">Seat {content.selection.seatNumber}</p>
-            <p lang="gu" className="mt-3 text-sm text-slate-700">પરિણામ જોવા માટે સુરક્ષા ચકાસણી પૂર્ણ કરો.</p>
-            <div className="mt-4">
-              {!notice?.startOver && <TurnstileWidget key={widgetKey} siteKey={siteKey}
-                challenge={content.selection.challenge} onToken={setToken} />}
-            </div>
-            {notice && <p role="alert" className={styles.notice}>{notice.text}</p>}
-            {notice?.startOver ? <button type="button" className={styles.primary} onClick={reset}>Search Again</button> : (
-              <button type="submit" className={styles.primary} disabled={!token || verifying || retrying}>
-                {verifying ? "Checking…" : "View Result"}
-              </button>
-            )}
-          </form>
-        )}
+        {"selection" in content && <VerificationForm selection={content.selection} reset={reset} onResult={onResult} />}
         {result && <ResultPreview result={result} findAnother={reset} />}
       </div>
     </dialog>
+  );
+}
+
+function VerificationForm({ selection, reset, onResult }: {
+  selection: Selection; reset: () => void; onResult: (result: StudentResult) => void;
+}) {
+  const [challenge, setChallenge] = useState<CaptchaChallenge | null>(null);
+  const [generation, setGeneration] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [code, setCode] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const refreshButton = useRef<HTMLButtonElement>(null);
+  const retrying = useRetry(notice);
+  const startOver = notice?.code === "SELECTION_EXPIRED";
+  const incorrect = notice?.code === "CAPTCHA_INCORRECT";
+
+  useEffect(() => {
+    const controller = new AbortController();
+    post<CaptchaChallenge>("challenge", { reference: selection.reference }, controller.signal)
+      .then((value) => { if (!controller.signal.aborted) setChallenge(value); })
+      .catch((error) => { if (!controller.signal.aborted) setNotice(noticeFrom(error)); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [generation, selection.reference]);
+  useEffect(() => () => request.current?.abort(), []);
+
+  function refresh() {
+    setChallenge(null);
+    setCode("");
+    setNotice(null);
+    setLoading(true);
+    setGeneration((value) => value + 1);
+  }
+
+  async function verify(event: FormEvent) {
+    event.preventDefault();
+    if (request.current || !challenge || code.length !== captchaDigits || retrying) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setNotice(null);
+    setVerifying(true);
+    try {
+      const value = await post<StudentResult>("verify", {
+        reference: selection.reference, challengeId: challenge.id, code,
+      }, controller.signal);
+      if (!controller.signal.aborted) onResult(value);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const problem = noticeFrom(error);
+      setNotice(problem);
+      if (problem.code === "CAPTCHA_INCORRECT" || problem.code === "CAPTCHA_INPUT") {
+        setCode("");
+        input.current?.focus();
+      } else if (problem.code !== "RATE_LIMIT") {
+        setChallenge(null);
+        setCode("");
+        requestAnimationFrame(() => refreshButton.current?.focus());
+      }
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setVerifying(false);
+    }
+  }
+
+  return (
+    <form onSubmit={verify} className={styles.challenge} aria-busy={loading || verifying}>
+      <p className="font-extrabold break-words text-[#102e60]">{selection.name}</p>
+      <p className="text-sm text-slate-700">Seat {selection.seatNumber}</p>
+      {loading && <p role="status" className="mt-4 text-sm">Loading the security code…</p>}
+      {challenge && (
+        <div className="mt-3 space-y-2">
+          <p id="results-captcha-help" className="text-sm">
+            Type the four digits from the image or audio. The code expires after {captchaSeconds / 60} minutes.
+          </p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={challenge.image} width={216} height={76}
+            alt="Four-digit security code image. Use the audio control below to hear the digits."
+            className="block h-auto max-w-full rounded-md border border-slate-300" />
+          <p id="results-captcha-audio-label" className="text-sm font-semibold">Listen to the security code (English)</p>
+          <audio key={challenge.id} controls preload="none" src={challenge.audio} aria-labelledby="results-captcha-audio-label"
+            className="block w-full max-w-xs" />
+          <label htmlFor="results-captcha-code" className="block text-sm font-bold">
+            Security code <span lang="gu" className="font-normal">· સુરક્ષા કોડ</span>
+          </label>
+          <input ref={input} id="results-captcha-code" type="text" inputMode="numeric" autoComplete="off"
+            pattern="[0-9]{4}" maxLength={captchaDigits} required value={code} readOnly={verifying}
+            aria-invalid={incorrect} aria-describedby={"results-captcha-help" + (incorrect ? " results-captcha-notice" : "")}
+            enterKeyHint="go" className={styles.captchaInput}
+            onChange={(event) => setCode(event.target.value.replace(/[૦-૯]/g, (digit) =>
+              String(digit.charCodeAt(0) - 0x0ae6)).replace(/[^0-9]/g, "").slice(0, captchaDigits))} />
+        </div>
+      )}
+      {notice && <p id="results-captcha-notice" role="alert" className={styles.notice}>{notice.text}</p>}
+      {startOver ? <button type="button" className={styles.primary} onClick={reset}>Search Again</button> : (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button ref={refreshButton} type="button" className={styles.secondary}
+            disabled={loading || verifying || retrying} onClick={refresh}>Get a new code</button>
+          <button type="submit" className={styles.primary} disabled={!challenge || code.length !== captchaDigits || verifying || retrying}>
+            {verifying ? "Checking…" : "View Result"}
+          </button>
+        </div>
+      )}
+    </form>
   );
 }
 
@@ -293,7 +357,7 @@ export default function ResultsSection() {
   return (
     <section ref={section} id={resultsId} tabIndex={-1} aria-labelledby="results-title"
       className={status?.open ? styles.section : styles.inactive}>
-      {status?.open && status.siteKey ? (
+      {status?.open ? (
         <div className={styles.shell}>
           <div className={styles.intro}>
             <ShieldCheck aria-hidden="true" className="mb-3 size-7 text-blue-200" />
@@ -307,7 +371,7 @@ export default function ResultsSection() {
               <Link href={"/#" + answerKeyId}>Answer Key &amp; Clarification</Link>
             </div>
           </div>
-          <div className={styles.content}><ResultsForm siteKey={status.siteKey} /></div>
+          <div className={styles.content}><ResultsForm /></div>
         </div>
       ) : (
         <p id="results-title">

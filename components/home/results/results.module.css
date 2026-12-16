@@ -156,7 +156,7 @@
 }
 
 .primary:hover { background: #8d1421; }
-.primary:disabled { opacity: .58; cursor: default; }
+.primary:disabled, .secondary:disabled { opacity: .58; cursor: default; }
 
 .secondary, .close {
   color: #153b80;
@@ -165,7 +165,7 @@
 
 .secondary:hover, .close:hover { background: #dbe9ff; }
 
-.section :is(button, a, input):focus-visible, .dialog :is(button, a):focus-visible {
+.section :is(button, a, input):focus-visible, .dialog :is(button, a, input, audio):focus-visible {
   outline: 2px solid #2463c9;
   outline-offset: 2px;
 }
@@ -240,6 +240,20 @@
 }
 
 .challenge > button { width: 100%; margin-top: .7rem; }
+
+.captchaInput {
+  display: block;
+  min-height: 44px;
+  width: 9rem;
+  max-width: 100%;
+  padding: .4rem .7rem;
+  border: 1px solid #64748b;
+  border-radius: .5rem;
+  background: white;
+  color: #102e60;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
 
 .dialogFooter {
   display: grid;
