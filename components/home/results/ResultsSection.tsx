@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Search, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, BookOpenCheck, CreditCard, GraduationCap, Headphones, IdCard, Pause, RefreshCw, Search, ShieldCheck, Ticket, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { answerKeyId, focusExamAnchor } from "@/lib/exam-anchor";
 import { captchaDigits, captchaSeconds, resultsId, type CaptchaChallenge, type SearchResults, type Selection, type StudentResult } from "@/lib/results/contracts";
+import { formatStandard } from "@/lib/results/display";
 import { useResultPublication } from "./PublicationProvider";
 import ResultPreview, { resultTitle } from "./ResultPreview";
 import styles from "./results.module.css";
@@ -63,7 +64,7 @@ function useRetry(notice: Notice | null) {
   return retryUntil > readyAt;
 }
 
-function ResultsForm() {
+function ResultsForm({ provisional }: { provisional: boolean }) {
   const [mode, setMode] = useState<Mode>("seat");
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<SearchResults | null>(null);
@@ -119,11 +120,11 @@ function ResultsForm() {
   return (
     <>
       <form className={styles.form} onSubmit={search} aria-busy={searching}>
-        <fieldset disabled={searching} className="min-w-0">
+        <fieldset disabled={searching} className={styles.searchModes}>
           <legend className="mb-2 text-sm font-bold text-[#102e60]">Search by</legend>
           <div className={styles.modes}>
-            {([["seat", "Seat Number", "બેઠક નંબર"], ["name", "Student Name", "વિદ્યાર્થીનું નામ"]] as const).map(
-              ([value, label, gu]) => (
+            {([["seat", "Seat Number", "બેઠક નંબર", Ticket], ["name", "Student Name", "વિદ્યાર્થીનું નામ", UserRound]] as const).map(
+              ([value, label, gu, Icon]) => (
                 <label key={value} className={styles.mode}>
                   <input className="sr-only" type="radio" name="result-mode" value={value} checked={mode === value}
                     onChange={() => {
@@ -132,13 +133,16 @@ function ResultsForm() {
                       setMatches(null);
                       if (!retrying) setNotice(null);
                     }} />
-                  <span>{label}<span lang="gu" className="block text-xs font-semibold">{gu}</span></span>
+                  <span>
+                    <span className={styles.modeIcon}><Icon aria-hidden="true" size={19} /></span>
+                    <span>{label}<span lang="gu" className={styles.modeTranslation}>{gu}</span></span>
+                  </span>
                 </label>
               ),
             )}
           </div>
         </fieldset>
-        <div className="mt-4">
+        <div className={styles.searchField}>
           <label htmlFor="result-query" className="mb-1.5 block text-sm font-bold text-[#102e60]">
             {mode === "seat" ? "Enter seat number" : "Enter student name"}
           </label>
@@ -152,33 +156,37 @@ function ResultsForm() {
               <Search aria-hidden="true" className="size-5" /> {searching ? "Searching…" : "Find Student"}
             </button>
           </div>
-          <p id="result-hint" className="mt-2 text-xs leading-5 text-slate-600">
+          <p id="result-hint" className={styles.hint}>
             {mode === "seat" ? "Use the seat number printed on your Hall Ticket." : "Enter at least three letters. English and Gujarati names are supported."}
           </p>
           {notice && <p role="alert" className={styles.notice}>{notice.text}</p>}
         </div>
       </form>
 
-      {searching && <p className="mt-4 text-sm text-slate-700" role="status">Searching student records…</p>}
+      {searching && <p className={styles.hint} role="status">Searching student records…</p>}
       {matches && matches.matches.length === 0 && (
         <p role="status" className={styles.notice}>
           No matching students. Check the spelling or try the seat number from your Hall Ticket.
         </p>
       )}
       {matches && matches.matches.length > 0 && (
-        <div ref={list} tabIndex={-1} aria-labelledby="result-matches" className="mt-5 rounded-xl">
-          <h3 id="result-matches" className="font-extrabold text-[#102e60]">Select your student</h3>
+        <div ref={list} tabIndex={-1} aria-labelledby="result-matches" className={styles.matches}>
+          <h3 id="result-matches">Select your student</h3>
           {matches.truncated && <p role="status" className="mt-1 text-sm text-slate-700">
             Showing five matches. Refine the name or search by seat number to find your student.
           </p>}
-          <ul className="mt-2 grid gap-2">
+          <ul className={styles.matchList}>
             {matches.matches.map((student) => (
               <li key={student.seatNumber} className={styles.match}>
-                <div className="min-w-0">
-                  <p className="font-extrabold break-words text-[#102e60]">{student.name}</p>
-                  <p className="mt-1 text-sm break-words text-slate-700">Standard {student.standard} · Seat {student.seatNumber}</p>
+                <span className={styles.matchIcon} aria-hidden="true"><IdCard size={22} /></span>
+                <div className={styles.matchBody}>
+                  <p className={styles.matchName}>{student.name}</p>
+                  <p className={styles.matchDetails}>
+                    <span>Seat <strong>{student.seatNumber}</strong></span>
+                    <span>Standard <strong>{formatStandard(student.standard)}</strong></span>
+                  </p>
                 </div>
-                <button type="button" className={styles.secondary}
+                <button type="button" className={styles.selectButton}
                   aria-label={"Select " + student.name + ", seat " + student.seatNumber}
                   onClick={(event) => {
                     opener.current = event.currentTarget;
@@ -193,15 +201,15 @@ function ResultsForm() {
       )}
 
       {dialog && (
-        <ResultsDialog content={dialog} close={close} reset={reset}
+        <ResultsDialog content={dialog} provisional={provisional} close={close} reset={reset}
           onResult={(result) => setDialog({ result })} />
       )}
     </>
   );
 }
 
-function ResultsDialog({ content, close, reset, onResult }: {
-  content: DialogContent; close: () => void; reset: () => void; onResult: (result: StudentResult) => void;
+function ResultsDialog({ content, provisional, close, reset, onResult }: {
+  content: DialogContent; provisional: boolean; close: () => void; reset: () => void; onResult: (result: StudentResult) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -220,22 +228,28 @@ function ResultsDialog({ content, close, reset, onResult }: {
   useEffect(() => { heading.current?.focus(); }, [result]);
 
   return (
-    <dialog ref={dialogRef} aria-labelledby="results-dialog-title" className={styles.dialog}
+    <dialog ref={dialogRef} aria-labelledby="results-dialog-title"
+      className={result?.status === "declared" ? styles.resultDialog : styles.dialog}
       onCancel={(event) => { event.preventDefault(); close(); }}>
       <div className={styles.dialogInner}>
         <header className={styles.dialogHeader}>
-          <h2 ref={heading} tabIndex={-1} id="results-dialog-title" className="text-lg leading-snug font-extrabold text-[#102e60] sm:text-xl">
-            {result ? resultTitle(result) : "Security Verification"}
-            {result?.status === "declared" && (
-              <span lang="gu" className="block text-sm font-semibold">પરીક્ષાનું પરિણામ</span>
-            )}
-          </h2>
+          <div className={styles.dialogHeading}>
+            <span className={styles.headingIcon} aria-hidden="true">
+              {result ? <GraduationCap size={21} /> : <ShieldCheck size={21} />}
+            </span>
+            <h2 ref={heading} tabIndex={-1} id="results-dialog-title">
+              {result ? resultTitle(result, provisional) : "Security Verification"}
+              {result?.status === "declared" && (
+                <span lang="gu">{provisional ? "કામચલાઉ પરિણામ" : "પરીક્ષાનું પરિણામ"}</span>
+              )}
+            </h2>
+          </div>
           <button type="button" onClick={close} className={styles.close} aria-label="Close dialog">
             <X aria-hidden="true" className="size-5" />
           </button>
         </header>
         {"selection" in content && <VerificationForm selection={content.selection} reset={reset} onResult={onResult} />}
-        {result && <ResultPreview result={result} findAnother={reset} />}
+        {result && <ResultPreview result={result} provisional={provisional} findAnother={reset} />}
       </div>
     </dialog>
   );
@@ -253,6 +267,9 @@ function VerificationForm({ selection, reset, onResult }: {
   const request = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const refreshButton = useRef<HTMLButtonElement>(null);
+  const audio = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [audioFailed, setAudioFailed] = useState(false);
   const retrying = useRetry(notice);
   const startOver = notice?.code === "SELECTION_EXPIRED";
   const incorrect = notice?.code === "CAPTCHA_INCORRECT";
@@ -268,6 +285,8 @@ function VerificationForm({ selection, reset, onResult }: {
   useEffect(() => () => request.current?.abort(), []);
 
   function refresh() {
+    setPlaying(false);
+    setAudioFailed(false);
     setChallenge(null);
     setCode("");
     setNotice(null);
@@ -275,11 +294,28 @@ function VerificationForm({ selection, reset, onResult }: {
     setGeneration((value) => value + 1);
   }
 
+  async function toggleAudio() {
+    const media = audio.current;
+    if (!media) return;
+    if (!media.paused) {
+      media.pause();
+      return;
+    }
+    setAudioFailed(false);
+    try {
+      if (media.ended) media.currentTime = 0;
+      await media.play();
+    } catch (error) {
+      if (audio.current === media && !(error instanceof DOMException && error.name === "AbortError")) setAudioFailed(true);
+    }
+  }
+
   async function verify(event: FormEvent) {
     event.preventDefault();
     if (request.current || !challenge || code.length !== captchaDigits || retrying) return;
     const controller = new AbortController();
     request.current = controller;
+    audio.current?.pause();
     setNotice(null);
     setVerifying(true);
     try {
@@ -296,6 +332,8 @@ function VerificationForm({ selection, reset, onResult }: {
         input.current?.focus();
       } else if (problem.code !== "RATE_LIMIT") {
         setChallenge(null);
+        setPlaying(false);
+        setAudioFailed(false);
         setCode("");
         requestAnimationFrame(() => refreshButton.current?.focus());
       }
@@ -306,25 +344,46 @@ function VerificationForm({ selection, reset, onResult }: {
   }
 
   return (
-    <form onSubmit={verify} className={styles.challenge} aria-busy={loading || verifying}>
-      <p className="font-extrabold break-words text-[#102e60]">{selection.name}</p>
-      <p className="text-sm text-slate-700">Seat {selection.seatNumber}</p>
-      {loading && <p role="status" className="mt-4 text-sm">Loading the security code…</p>}
+    <form onSubmit={verify} className={styles.challenge} aria-busy={verifying}>
+      <div className={styles.verificationStudent}>
+        <IdCard aria-hidden="true" size={23} />
+        <div>
+          <p>{selection.name}</p>
+          <span>Seat Number <strong>{selection.seatNumber}</strong></span>
+        </div>
+      </div>
+      <p id="results-captcha-help" className={styles.hint}>
+        Enter the four digits from the image or audio. Codes expire after {captchaSeconds / 60} minutes.
+      </p>
+      {loading && <p role="status" className={styles.captchaPlaceholder}>Loading the security code…</p>}
       {challenge && (
-        <div className="mt-3 space-y-2">
-          <p id="results-captcha-help" className="text-sm">
-            Type the four digits from the image or audio. The code expires after {captchaSeconds / 60} minutes.
-          </p>
+        <div className={styles.captchaDisplay}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={challenge.image} width={216} height={76}
             alt="Four-digit security code image. Use the audio control below to hear the digits."
-            className="block h-auto max-w-full rounded-md border border-slate-300" />
-          <p id="results-captcha-audio-label" className="text-sm font-semibold">Listen to the security code (English)</p>
-          <audio key={challenge.id} controls preload="none" src={challenge.audio} aria-labelledby="results-captcha-audio-label"
-            className="block w-full max-w-xs" />
-          <label htmlFor="results-captcha-code" className="block text-sm font-bold">
-            Security code <span lang="gu" className="font-normal">· સુરક્ષા કોડ</span>
-          </label>
+            className={styles.captchaImage} />
+          <audio ref={audio} id="results-captcha-audio" key={challenge.id} preload="none" src={challenge.audio}
+            onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+        </div>
+      )}
+      {!startOver && (
+        <div className={styles.captchaTools}>
+          <button ref={refreshButton} type="button" className={styles.secondary}
+            disabled={loading || verifying || retrying} onClick={refresh}>
+            <RefreshCw size={17} aria-hidden="true" /> Refresh Code
+          </button>
+          <button type="button" className={styles.secondary} disabled={!challenge || verifying}
+            aria-controls={challenge ? "results-captcha-audio" : undefined}
+            aria-label={playing ? "Pause code audio" : "Listen to Code in English"} onClick={toggleAudio}>
+            {playing ? <Pause size={17} aria-hidden="true" /> : <Headphones size={17} aria-hidden="true" />}
+            {playing ? "Pause Audio" : "Listen to Code"}
+          </button>
+        </div>
+      )}
+      {audioFailed && <p className={styles.notice} role="alert">Audio could not play. Try again or refresh the code.</p>}
+      {challenge && (
+        <div className={styles.captchaField}>
+          <label htmlFor="results-captcha-code">Security code <span lang="gu">· સુરક્ષા કોડ</span></label>
           <input ref={input} id="results-captcha-code" type="text" inputMode="numeric" autoComplete="off"
             pattern="[0-9]{4}" maxLength={captchaDigits} required value={code} readOnly={verifying}
             aria-invalid={incorrect} aria-describedby={"results-captcha-help" + (incorrect ? " results-captcha-notice" : "")}
@@ -335,13 +394,9 @@ function VerificationForm({ selection, reset, onResult }: {
       )}
       {notice && <p id="results-captcha-notice" role="alert" className={styles.notice}>{notice.text}</p>}
       {startOver ? <button type="button" className={styles.primary} onClick={reset}>Search Again</button> : (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button ref={refreshButton} type="button" className={styles.secondary}
-            disabled={loading || verifying || retrying} onClick={refresh}>Get a new code</button>
-          <button type="submit" className={styles.primary} disabled={!challenge || code.length !== captchaDigits || verifying || retrying}>
-            {verifying ? "Checking…" : "View Result"}
-          </button>
-        </div>
+        <button type="submit" className={styles.primary} disabled={!challenge || code.length !== captchaDigits || verifying || retrying}>
+          {verifying ? "Checking…" : "View Result"} <ArrowRight size={18} aria-hidden="true" />
+        </button>
       )}
     </form>
   );
@@ -359,19 +414,18 @@ export default function ResultsSection() {
       className={status?.open ? styles.section : styles.inactive}>
       {status?.open ? (
         <div className={styles.shell}>
-          <div className={styles.intro}>
-            <ShieldCheck aria-hidden="true" className="mb-3 size-7 text-blue-200" />
-            <h2 id="results-title">Check Result</h2>
-            <p lang="gu" className="mt-2 font-bold text-blue-100">પરિણામ જુઓ</p>
-            <p className="mt-4 max-w-sm text-sm leading-6 text-blue-50">
-              Find your Genius 360° result. Use the seat number on your Hall Ticket for the quickest search.
-            </p>
-            <div className={styles.resources}>
-              <Link href="/#hall-ticket">Hall Ticket</Link>
-              <Link href={"/#" + answerKeyId}>Answer Key &amp; Clarification</Link>
+          <header className={styles.intro}>
+            <div>
+              <p className={styles.brandLabel}>Genius 360°</p>
+              <h2 id="results-title">{status.provisional ? "Provisional Result" : "Result"}</h2>
+              <p lang="gu" className={styles.introTranslation}>{status.provisional ? "કામચલાઉ પરિણામ" : "પરિણામ જુઓ"}</p>
             </div>
-          </div>
-          <div className={styles.content}><ResultsForm /></div>
+            <nav className={styles.resources} aria-label="Exam resources">
+              <Link href="/#hall-ticket"><CreditCard aria-hidden="true" size={17} /> Hall Ticket</Link>
+              <Link href={"/#" + answerKeyId}><BookOpenCheck aria-hidden="true" size={17} /> Answer Key &amp; Clarification</Link>
+            </nav>
+          </header>
+          <div className={styles.content}><ResultsForm provisional={status.provisional} /></div>
         </div>
       ) : (
         <p id="results-title">

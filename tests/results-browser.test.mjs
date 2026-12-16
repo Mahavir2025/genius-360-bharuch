@@ -13,14 +13,23 @@ const browserPath = process.env.RESULTS_TEST_CHROMIUM ??
   "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const artifactRoot = resolve(process.env.RESULTS_QA_OUTPUT ?? "coverage/results-artifacts");
 const downloadName = "Genius360-Result-GUJ090.png";
+const viewportWidths = [320, 360, 375, 390, 430, 768, 1024, 1440, 1920];
+const noteCutoff = Date.parse("2026-12-21T10:00:00+05:30");
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 
-test("desktop and mobile portal, native dialog, fixed template pixels and identical PNG download", { timeout: 90_000 }, async (t) => {
+test("responsive results, keyboard and audio, notice cutoff, and identical PNG download", { timeout: 120_000 }, async (t) => {
   assert.ok(existsSync(browserPath), "Set RESULTS_TEST_CHROMIUM to your Chrome or Chromium executable.");
   mkdirSync(artifactRoot, { recursive: true });
   const artifacts = mkdtempSync(join(artifactRoot, "run-"));
   t.diagnostic("Browser artifacts: " + artifacts);
   const { state, start } = await fixture(t);
+  state.rows[3][1] = "STD 8";
+  const longEnglish = "W".repeat(185) + " Fictional Student Annex";
+  const longGujarati = "મીત્રા કાલ્પનિક વિદ્યાર્થી પરીક્ષણ નમૂના લાંબું સંપૂર્ણ નામ ".repeat(3).trim();
+  state.rows.push(
+    [longEnglish, "Std. 8", "LONG01", "0", "15", ""],
+    [longGujarati, "STD 8", "LONG02", "85.25", "", "847123456789"],
+  );
   const app = await start({ browser: true });
   const longName = state.rows[3][0];
   const profile = mkdtempSync(join(tmpdir(), "genius-results-browser-"));
@@ -54,6 +63,7 @@ test("desktop and mobile portal, native dialog, fixed template pixels and identi
   const callbacks = new Map();
   let id = 0;
   const exceptions = [];
+  let statusDate = new Date("2026-12-16T12:00:00+05:30");
   function send(method, params = {}) {
     return new Promise((resolve, reject) => {
       const messageId = ++id;
@@ -80,7 +90,19 @@ test("desktop and mobile portal, native dialog, fixed template pixels and identi
     if (event.method === "Fetch.requestPaused") {
       const { requestId, request } = event.params;
       const local = request.url.startsWith(app.base + "/") || /^data:(image\/png|audio\/wav);/.test(request.url);
-      const operation = local ? send("Fetch.continueRequest", { requestId })
+      const operation = request.url === app.base + "/api/results/status" ? (async () => {
+        const response = await fetch(request.url);
+        await send("Fetch.fulfillRequest", {
+          requestId,
+          responseCode: response.status,
+          responseHeaders: [
+            { name: "Content-Type", value: "application/json" },
+            { name: "Cache-Control", value: "no-store" },
+            { name: "Date", value: statusDate.toUTCString() },
+          ],
+          body: Buffer.from(await response.text()).toString("base64"),
+        });
+      })() : local ? send("Fetch.continueRequest", { requestId })
         : send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
       void operation.catch(() => undefined);
     }
@@ -97,7 +119,8 @@ test("desktop and mobile portal, native dialog, fixed template pixels and identi
       if (await evaluate(expression)) return;
       await delay(35);
     }
-    throw Error("Timed out waiting for " + label);
+    const dialogState = await evaluate("document.querySelector('dialog')?.innerText.slice(0, 240)");
+    throw Error("Timed out waiting for " + label + (dialogState ? "\n" + dialogState : ""));
   }
   async function click(selector, scroll = true) {
     const point = await evaluate(["(() => { const e=document.querySelector(", q(selector), ");",
@@ -110,47 +133,84 @@ test("desktop and mobile portal, native dialog, fixed template pixels and identi
   }
   async function key(name, code) {
     const params = { key: name, code: name, windowsVirtualKeyCode: code };
-    await send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...params });
+    await send("Input.dispatchKeyEvent", name === "Enter"
+      ? { type: "keyDown", text: "\r", unmodifiedText: "\r", ...params }
+      : { type: "rawKeyDown", ...params });
     await send("Input.dispatchKeyEvent", { type: "keyUp", ...params });
   }
   async function screenshot(name) {
     const { data } = await send("Page.captureScreenshot", { format: "png", fromSurface: true });
     writeFileSync(join(artifacts, name + ".png"), Buffer.from(data, "base64"));
   }
+  async function viewport(width) {
+    const mobile = width <= 430;
+    await send("Emulation.setDeviceMetricsOverride", {
+      width, height: mobile ? 844 : 900, mobile, deviceScaleFactor: mobile ? 2 : 1,
+    });
+    await wait("innerWidth === " + width, width + " px viewport");
+  }
+  async function checkLayout(width, root, controls) {
+    await viewport(width);
+    const bounds = await evaluate(`(() => {
+      const node = document.querySelector(${q(root)});
+      const box = node.getBoundingClientRect();
+      return {
+        fits: box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1,
+        overflowingDescendants: Array.from(node.querySelectorAll("form, figure, dl, [data-result-preview], aside"))
+          .filter((element) => element.scrollWidth > element.clientWidth + 1).map((element) => element.tagName),
+        controls: Array.from(node.querySelectorAll(${q(controls)}))
+          .map((element) => { const {width, height} = element.getBoundingClientRect(); return Math.floor(Math.min(width, height)); }),
+      };
+    })()`);
+    assert.ok(bounds.fits, root + " overflows at " + width + " px");
+    assert.deepEqual(bounds.overflowingDescendants, [], root + " has overflowing content at " + width + " px");
+    assert.ok(bounds.controls.length > 0 && bounds.controls.every((size) => size >= 44),
+      root + " has a small touch target at " + width + " px: " + bounds.controls.join(", "));
+  }
   const heading = "#results-dialog-title";
   const image = "dialog img[src^='blob:']";
   const select = "#results li button";
   const download = "dialog a[download]";
-  const findAnother = "dialog > div > header ~ div:last-child button";
+  const findAnother = "dialog > div > div:last-child button";
+  const note = "#results-important-note";
+  const captchaImage = 'dialog img[src^="data:image/png"]';
   async function find(seat) {
     await click("#result-query");
     await send("Input.insertText", { text: seat });
     await click("#results form button[type=submit]");
     await wait("!!document.querySelector(" + q(select) + ")", "student match");
   }
-  async function verify({ audio = false } = {}) {
+  async function openVerification() {
     await click(select);
     await wait("document.querySelector('dialog')?.open && document.activeElement.id === " + q(heading.slice(1)), "dialog focus");
-    const captchaImage = 'dialog img[src^="data:image/png"]';
+    await wait("document.querySelector(" + q(captchaImage) + ")?.naturalWidth === 216", "server-rendered CAPTCHA image");
+  }
+  async function verify({ audio = false, alreadyOpen = false, keyboard = false } = {}) {
+    if (!alreadyOpen) await openVerification();
     const captchaInput = "#results-captcha-code";
     const readyImage = "document.querySelector(" + q(captchaImage) + ")?.naturalWidth === 216";
     await wait(readyImage, "server-rendered CAPTCHA image");
     assert.equal(await evaluate("document.querySelector(" + q(captchaInput) + ").inputMode"), "numeric");
     if (audio) {
       const oldImage = await evaluate("document.querySelector(" + q(captchaImage) + ").src");
-      await click('dialog button[type="button"]:not([aria-label])');
+      await click('dialog form button[type="button"]:not([aria-controls])');
       await wait(readyImage + " && document.querySelector(" + q(captchaImage) + ").src !== " + q(oldImage), "refreshed CAPTCHA");
-      assert.ok(await evaluate("(async () => { const media = document.querySelector('dialog audio');" +
-        "await media.play(); media.pause(); return media.duration > 1 && !!document.getElementById(media.getAttribute('aria-labelledby')); })()"));
+      await click('dialog button[aria-controls="results-captcha-audio"]');
+      await wait("document.querySelector('dialog audio').duration > 1 && !document.querySelector('dialog audio').paused", "accessible audio playback");
+      await click('dialog button[aria-controls="results-captcha-audio"]');
+      await wait("document.querySelector('dialog audio').paused && document.querySelector('dialog button[aria-controls]').textContent.includes('Listen')", "paused code audio");
       await click(captchaInput);
       await send("Input.insertText", { text: "9999" });
+      await wait("document.querySelector(" + q(captchaInput) + ").value === '9999' && !document.querySelector('dialog button[type=submit]').disabled", "incorrect code ready to submit");
       await click("dialog button[type=submit]");
       await wait("document.querySelector('#results-captcha-notice')?.textContent.includes('Two attempts left')", "incorrect CAPTCHA feedback");
       assert.equal(await evaluate("document.querySelector(" + q(captchaInput) + ").value"), "");
     }
     await click(captchaInput);
     await send("Input.insertText", { text: fixtureCode });
-    await click("dialog button[type=submit]");
+    assert.equal(await evaluate("document.querySelector(" + q(captchaInput) + ").value"), fixtureCode);
+    if (keyboard) await key("Enter", 13);
+    else await click("dialog button[type=submit]");
   }
 
   await send("Runtime.enable");
@@ -168,25 +228,54 @@ test("desktop and mobile portal, native dialog, fixed template pixels and identi
       "URL.revokeObjectURL=(url)=>{window.qaRevoked.push(url);return revoke.call(URL,url);};",
     ].join("\n"),
   });
-  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, mobile: false, deviceScaleFactor: 1 });
+  await viewport(1440);
   await send("Page.navigate", { url: app.base + "/" });
   await wait("document.querySelector('header a[href=\"/#results\"]')?.textContent.includes('Check Result')", "desktop results CTA");
   await click('header a[href="/#results"]', false);
   await wait('location.hash==="#results" && document.activeElement.id==="results"', "homepage hash and anchor focus");
-  assert.equal(await evaluate('document.querySelector("#results-title").textContent'), "Check Result");
-  assert.equal(await evaluate('document.querySelector("#results [lang=gu]").textContent'), "પરિણામ જુઓ");
+  assert.equal(await evaluate('document.querySelector("#results-title").textContent'), "Provisional Result");
+  assert.equal(await evaluate('document.querySelector("#results [lang=gu]").textContent'), "કામચલાઉ પરિણામ");
   await wait('document.querySelector("#post-exam-title")?.innerText.includes("Exam results are now available.")', "result announcement");
   assert.equal(await evaluate('document.querySelector("#post-exam-title [lang=gu]").textContent.trim()'), "પરીક્ષાનાં પરિણામો જાહેર થયાં છે.");
   assert.equal(await evaluate('document.querySelectorAll("main a[href^=\\"https://drive.google.com/drive/folders/\\"]").length'), 1);
   assert.equal(await evaluate('document.querySelectorAll("main a[href^=\\"https://docs.google.com/forms/\\"]").length'), 1);
-  await find("GUJ090");
+  await evaluate('document.querySelector("#results input[value=seat]").focus()');
+  await key("ArrowRight", 39);
+  assert.equal(await evaluate('document.querySelector("#results input:checked").value'), "name");
+  await find(longName);
+  assert.ok(await evaluate('document.querySelector("#results li").innerText.includes("Standard 8")'));
+  for (const width of viewportWidths) {
+    await checkLayout(width, "#results", 'input[type=radio] + span, button[type=submit], li button');
+  }
+  await viewport(1440);
   await evaluate('document.querySelector("#results").scrollIntoView({block:"start",behavior:"instant"})');
   await screenshot("desktop-search");
-  await verify({ audio: true });
+  await openVerification();
+  for (const width of viewportWidths) {
+    await checkLayout(width, "dialog", "button, #results-captcha-code");
+  }
+  await viewport(1440);
+  await screenshot("desktop-captcha");
+  await verify({ audio: true, alreadyOpen: true, keyboard: true });
   await wait("document.querySelector(" + q(image) + ")?.complete", "desktop result PNG");
-  assert.equal(await evaluate("document.querySelector(" + q(heading) + ").innerText"), "Exam Result\nપરીક્ષાનું પરિણામ");
+  assert.equal(await evaluate("document.querySelector(" + q(heading) + ").innerText"), "Provisional Result\nકામચલાઉ પરિણામ");
   assert.equal(await evaluate("document.querySelector(" + q(image) + ").alt"),
-    "Exam result image for " + longName + ". The result details are listed above.");
+    "Exam result artwork for " + longName);
+  const noteText = await evaluate("document.querySelector('dialog aside').innerText.replace(/\\s+/g,' ')");
+  for (const expected of [
+    "📢 Important Note:",
+    "For any doubts regarding the Answer Key or marks, please visit the class and report them for verification.",
+    "Final Result & Rank will be declared on 21st December 2026 (Monday) at 10:00 AM.",
+    "📢 મહત્વપૂર્ણ સૂચના:",
+    "Answer Key અથવા માર્ક્સ અંગે કોઈ મૂંઝવણ હોય તો કૃપા કરીને ક્લાસ પર આવીને જાણ કરવી.",
+    "અંતિમ પરિણામ અને Rank 21 ડિસેમ્બર, 2026 (સોમવાર) સવારે 10:00 વાગ્યે જાહેર થશે.",
+  ]) assert.ok(noteText.includes(expected), expected);
+  assert.equal(await evaluate("document.querySelector('dialog time').dateTime"), "2026-12-21T10:00:00+05:30");
+  for (const width of viewportWidths) {
+    await checkLayout(width, "dialog", "button, a[download], a[target=_blank]");
+    assert.ok(await evaluate("document.querySelector(" + q(download) + ").getBoundingClientRect().bottom <= innerHeight"));
+  }
+  await viewport(1440);
   assert.equal(await evaluate("document.querySelector(" + q(download) + ").download"), downloadName);
   await screenshot("desktop-result");
 
@@ -209,7 +298,8 @@ test("desktop and mobile portal, native dialog, fixed template pixels and identi
   assert.ok(preview.sameUrl && preview.font && preview.changed > 10_000);
   assert.equal(preview.outside, 0);
   assert.ok(preview.text.join(" ").includes(longName));
-  for (const expected of ["GUJ090", "91.5 / 100", "12.5%", "3"]) assert.ok(preview.text.includes(expected));
+  for (const expected of ["GUJ090", "Standard", "8", "91.5", "out of 100", "12.5%", "3"]) assert.ok(preview.text.includes(expected));
+  assert.ok(!preview.text.includes("91.5 / 100"));
   await click(download);
   const file = join(artifacts, downloadName);
   for (let attempt = 0; attempt < 120 && !existsSync(file); attempt++) await delay(50);
@@ -220,7 +310,7 @@ test("desktop and mobile portal, native dialog, fixed template pixels and identi
   await key("Escape", 27);
   await wait("!document.querySelector('dialog') && document.activeElement.matches(" + q(select) + ")", "Escape and restored focus");
   assert.equal(await evaluate("window.qaRevoked.length"), 1);
-  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, mobile: true, deviceScaleFactor: 2 });
+  await viewport(390);
   await send("Page.navigate", { url: app.base + "/syllabus" });
   await wait("!!document.querySelector('header a[href=\"/#results\"]')", "mobile CTA on syllabus");
   await click('button[aria-label="Open navigation menu"]', false);
@@ -231,11 +321,15 @@ test("desktop and mobile portal, native dialog, fixed template pixels and identi
   await find("GUJ090");
   await evaluate('document.querySelector("#results").scrollIntoView({block:"start",behavior:"instant"})');
   await screenshot("mobile-search");
-  await verify();
+  await openVerification();
+  await screenshot("mobile-captcha");
+  await verify({ alreadyOpen: true });
   await wait("document.querySelector(" + q(image) + ")?.complete", "mobile result PNG");
   assert.ok(await evaluate("document.querySelector('dialog').getBoundingClientRect().width <= 390 && document.querySelector(" +
     q(download) + ").getBoundingClientRect().bottom <= 844"));
   await screenshot("mobile-result");
+  await evaluate("document.querySelector(" + q(image) + ").scrollIntoView({block:'center',behavior:'instant'})");
+  await screenshot("mobile-artwork");
   await click(findAnother);
   await wait("!document.querySelector('dialog') && document.activeElement.id==='result-query'", "Find Another Student resets focus");
   await send("Network.clearBrowserCookies");
@@ -253,5 +347,37 @@ test("desktop and mobile portal, native dialog, fixed template pixels and identi
     await click(findAnother);
     await wait("!document.querySelector('dialog')", "reset before next student");
   }
+  await send("Network.clearBrowserCookies");
+  for (const [seat, name, values] of [
+    ["LONG01", longEnglish, ["0", "out of 100", "15%", "To Be Declared"]],
+    ["LONG02", longGujarati, ["85.25", "out of 100", "847123456789", "To Be Declared"]],
+  ]) {
+    await evaluate("window.qaText=[]");
+    await find(seat);
+    await verify();
+    await wait("document.querySelector(" + q(image) + ")?.complete", "long-name PNG for " + seat);
+    const text = await evaluate("window.qaText");
+    const drawnName = text.filter(([, x, y]) => x >= 94 && x < 120 && y >= 824 && y <= 918).map(([line]) => line).join("");
+    assert.equal(drawnName.replaceAll(" ", ""), name.replaceAll(" ", ""), seat + " full name");
+    for (const value of values) assert.ok(text.some(([line]) => line === value), seat + " value " + value);
+    await checkLayout(320, "dialog", "button, a[download]");
+    await click(findAnother);
+    await wait("!document.querySelector('dialog')", "reset after long-name result");
+  }
+
+  statusDate = new Date(noteCutoff - 6500);
+  await viewport(1024);
+  await send("Page.navigate", { url: app.base + "/?check=cutoff#results" });
+  await wait('document.querySelector("#results-title")?.textContent === "Provisional Result"', "provisional title before the cutoff");
+  await find("GUJ090");
+  await verify();
+  await wait("!!document.querySelector(" + q(note) + ")", "visible notice before the cutoff");
+  statusDate = new Date(noteCutoff + 1000);
+  await wait('document.querySelector("#results-title")?.textContent === "Result" && !document.querySelector(' + q(note) + ')',
+    "retirement of the notice and provisional title without navigation", 12000);
+  assert.equal(await evaluate("document.querySelector(" + q(heading) + ").innerText"), "Result\nપરીક્ષાનું પરિણામ");
+  assert.ok(await evaluate("!!document.querySelector(" + q(download) + ")"));
+  assert.equal(await evaluate('document.querySelector("#post-exam-title")?.innerText.includes("Final")'), false);
+  t.diagnostic("Checked search, verification and result layout at " + viewportWidths.join(", ") + " px.");
   assert.deepEqual(exceptions, []);
 });

@@ -1,37 +1,75 @@
 import { resultArtwork } from "./artwork";
 import { pendingLabel, type DeclaredResult } from "./contracts";
+import { formatStandard } from "./display";
 
 const font = '"Genius Gujarati", "Nirmala UI", "Gujarati Sangam MN", Arial, sans-serif';
 const navy = "#102e60";
 const graphemes = new Intl.Segmenter("gu", { granularity: "grapheme" });
 
-function nameLines(context: CanvasRenderingContext2D, name: string, width: number) {
+function measureName(context: CanvasRenderingContext2D, line: string) {
+  const metrics = context.measureText(line);
+  const left = Math.max(0, metrics.actualBoundingBoxLeft);
+  return {
+    text: line, left,
+    width: left + Math.max(metrics.width, metrics.actualBoundingBoxRight),
+    ascent: metrics.actualBoundingBoxAscent,
+    descent: metrics.actualBoundingBoxDescent,
+  };
+}
+
+function drawName(context: CanvasRenderingContext2D, name: string) {
+  const { x, y, width, height } = resultArtwork.name;
   const units = Array.from(graphemes.segment(name), ({ segment }) => segment);
-  for (let size = 58; size >= 13; size--) {
-    context.font = "800 " + size + "px " + font;
-    if (context.measureText(name).width <= width) return { lines: [name], size };
-    let index = 0;
-    let lastSpace = 0;
-    while (index < units.length && context.measureText(units.slice(0, index + 1).join("")).width <= width) {
-      index++;
-      if (units[index - 1] === " ") lastSpace = index;
+  const middle = Math.ceil(units.length / 2);
+  const splits = units.flatMap((unit, index) => unit === " " ? [index] : [])
+    .sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+  const gap = 8;
+  function draw(lines: ReturnType<typeof measureName>[]) {
+    const inkHeight = lines.reduce((sum, line) => sum + line.ascent + line.descent, 0);
+    const totalHeight = inkHeight + gap * (lines.length - 1);
+    if (totalHeight > height) return false;
+    let top = y + (height - totalHeight) / 2;
+    for (const line of lines) {
+      context.fillText(line.text, x + line.left, top + line.ascent, width - line.left);
+      top += line.ascent + line.descent + gap;
     }
-    for (const split of new Set([lastSpace, index])) {
-      const rest = units.slice(split).join("").trimStart();
-      if (split && context.measureText(rest).width <= width) {
-        return { lines: [units.slice(0, split).join("").trimEnd(), rest], size };
-      }
+    return true;
+  }
+
+  for (let size = 60; size >= 15; size--) {
+    context.font = "800 " + size + "px " + font;
+    const single = measureName(context, name);
+    if (single.width <= width && draw([single])) return;
+    if (single.width > width * 2.1) continue;
+    for (const split of splits.length ? splits : [middle]) {
+      const first = measureName(context, units.slice(0, split).join("").trimEnd());
+      const second = measureName(context, units.slice(split).join("").trimStart());
+      if (first.width <= width && second.width <= width && draw([first, second])) return;
     }
   }
-  context.font = "800 13px " + font;
-  return { lines: [name], size: 13 };
+
+  // Very long unbroken names still keep every grapheme. Canvas constrains their width.
+  const first = units.slice(0, middle).join("").trimEnd();
+  const second = units.slice(middle).join("").trimStart();
+  for (let size = 14; size >= 2; size--) {
+    context.font = "800 " + size + "px " + font;
+    if (draw([measureName(context, first), measureName(context, second)])) return;
+  }
+}
+
+function drawFitted(context: CanvasRenderingContext2D, value: string, center: number, baseline: number,
+  size: number, width: number, weight = 800) {
+  context.font = weight + " " + size + "px " + font;
+  const measured = context.measureText(value).width;
+  if (measured > width) context.font = weight + " " + Math.floor(size * width / measured) + "px " + font;
+  context.fillText(value, center, baseline, width);
 }
 
 export async function createResultPng(result: DeclaredResult): Promise<Blob> {
   const artwork = resultArtwork;
   const image = new Image();
   image.src = artwork.src;
-  await Promise.all([image.decode(), document.fonts.load("800 58px " + font, result.name)]);
+  await Promise.all([image.decode(), document.fonts.load("800 60px " + font, result.name + result.standard)]);
   if (image.naturalWidth !== artwork.width || image.naturalHeight !== artwork.height) throw Error("Artwork dimensions");
   const canvas = document.createElement("canvas");
   canvas.width = artwork.width;
@@ -46,38 +84,48 @@ export async function createResultPng(result: DeclaredResult): Promise<Blob> {
   context.rect(x, y, width, height);
   context.clip();
 
-  context.fillStyle = navy;
-  context.font = "700 31px " + font;
+  context.fillStyle = "#405777";
+  context.font = "700 27px " + font;
   context.fillText("Student Name", artwork.name.x, artwork.name.labelY);
-  const name = nameLines(context, result.name, artwork.name.width);
-  const lineHeight = Math.min(name.size * 1.04, artwork.name.height / name.lines.length);
-  name.lines.forEach((line, index) => {
-    const baseline = artwork.name.lineY + (artwork.name.height - lineHeight * name.lines.length) / 2
-      + lineHeight * (index + 0.82);
-    context.fillText(line, artwork.name.x, baseline, artwork.name.width);
+  context.fillStyle = navy;
+  drawName(context, result.name);
+  context.textAlign = "center";
+
+  const identity = artwork.identity;
+  context.fillStyle = "#eaf2ff";
+  context.beginPath();
+  context.roundRect(identity.x, identity.y, identity.width, identity.height, 17);
+  context.fill();
+  const divider = identity.x + identity.width / 2;
+  context.fillStyle = "#c6d7ef";
+  context.fillRect(divider - 1, identity.y + 15, 2, identity.height - 30);
+  [["Seat Number", result.seatNumber], ["Standard", formatStandard(result.standard)]].forEach(([label, value], index) => {
+    const center = identity.x + identity.width * (index ? 0.75 : 0.25);
+    context.fillStyle = "#405777";
+    drawFitted(context, label, center, identity.y + 29, 22, identity.width / 2 - 35, 700);
+    context.fillStyle = navy;
+    drawFitted(context, value, center, identity.y + 63, 34, identity.width / 2 - 40);
   });
 
   const cards = [
-    { label: "Seat Number", value: result.seatNumber, bg: "#edf3ff", fg: navy, size: 46 },
-    { label: "Marks Obtained", value: String(result.marks) + " / " + result.maximum, bg: navy, fg: "#ffffff", size: 68 },
-    { label: "Scholarship Percentage", value: result.scholarship ?? pendingLabel, bg: "#fff1e8", fg: "#7c2d12", size: 49 },
-    { label: "Rank", value: result.rank === null ? pendingLabel : String(result.rank), bg: "#e9f6f0", fg: "#14543b", size: 49 },
+    { label: "Marks Obtained", value: String(result.marks), bg: navy, fg: "#ffffff", size: 68,
+      detail: "out of " + result.maximum },
+    { label: "Scholarship Percentage", value: result.scholarship ?? pendingLabel, bg: "#fff1dc", fg: "#713510", size: 52 },
+    { label: "Rank", value: result.rank === null ? pendingLabel : String(result.rank), bg: "#e5f5ed", fg: "#14543b", size: 52 },
   ];
   const card = artwork.cards;
   const cardWidth = (card.width - card.gap * (cards.length - 1)) / cards.length;
-  cards.forEach(({ label, value, bg, fg, size }, index) => {
+  cards.forEach(({ label, value, bg, fg, size, detail }, index) => {
     const left = card.x + (cardWidth + card.gap) * index;
     context.fillStyle = bg;
     context.beginPath();
     context.roundRect(left, card.y, cardWidth, card.height, 21);
     context.fill();
     context.fillStyle = fg;
-    context.textAlign = "center";
     const center = left + cardWidth / 2;
-    context.font = "700 25px " + font;
-    context.fillText(label, center, card.y + 56, cardWidth - 24);
-    context.font = "800 " + (value === pendingLabel ? 34 : size) + "px " + font;
-    context.fillText(value, center, card.y + 148, cardWidth - 30);
+    drawFitted(context, label, center, card.y + 42, 28, cardWidth - 40, 700);
+    drawFitted(context, value, center, card.y + (detail ? 119 : 126), value === pendingLabel ? 35 : size, cardWidth - 46);
+    if (detail) drawFitted(context, detail, center, card.y + 151, 27, cardWidth - 40, 700);
   });
   context.restore();
 
