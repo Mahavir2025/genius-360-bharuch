@@ -23,6 +23,7 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
   const artifacts = mkdtempSync(join(artifactRoot, "run-"));
   t.diagnostic("Browser artifacts: " + artifacts);
   const { state, start } = await fixture(t);
+  state.rows[0][1] = "STD 8";
   state.rows[3][1] = "STD 8";
   const longEnglish = "W".repeat(185) + " Fictional Student Annex";
   const longGujarati = "મીત્રા કાલ્પનિક વિદ્યાર્થી પરીક્ષણ નમૂના લાંબું સંપૂર્ણ નામ ".repeat(3).trim();
@@ -292,14 +293,20 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
     "const blob=await fetch(image.src).then(r=>r.blob());",
     "const binary=Array.from(new Uint8Array(await blob.arrayBuffer()),v=>String.fromCharCode(v)).join('');",
     "return {width:image.naturalWidth,height:image.naturalHeight,sameUrl:anchor.href===image.src,changed,outside,data:btoa(binary),",
-    " text:window.qaText.map(args=>args[0]),font:document.fonts.check('800 48px Genius Gujarati','મીત્રા')};})()",
+    " draws:window.qaText,font:document.fonts.check('800 48px Genius Gujarati','મીત્રા')};})()",
   ].join(""));
   assert.deepEqual([preview.width, preview.height], [1414, 2000]);
   assert.ok(preview.sameUrl && preview.font && preview.changed > 10_000);
   assert.equal(preview.outside, 0);
-  assert.ok(preview.text.join(" ").includes(longName));
-  for (const expected of ["GUJ090", "Standard", "8", "91.5", "out of 100", "12.5%", "3"]) assert.ok(preview.text.includes(expected));
-  assert.ok(!preview.text.includes("91.5 / 100"));
+  const drawn = preview.draws.map(([text]) => text);
+  assert.ok(drawn.join(" ").includes(longName));
+  for (const expected of ["GUJ090", "Standard", "8", "91.5", "out of 100", "12.5%", "3"]) assert.ok(drawn.includes(expected));
+  assert.ok(!drawn.includes("91.5 / 100"));
+  for (const [label, value] of [["Seat Number", "GUJ090"], ["Standard", "8"]]) {
+    const [, labelX, labelY] = preview.draws.find(([text]) => text === label);
+    const [, valueX, valueY] = preview.draws.find(([text]) => text === value);
+    assert.ok(labelX < valueX && Math.abs(labelY - valueY) < 20, label + " is inline with its value");
+  }
   await click(download);
   const file = join(artifacts, downloadName);
   for (let attempt = 0; attempt < 120 && !existsSync(file); attempt++) await delay(50);
@@ -357,13 +364,36 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
     await verify();
     await wait("document.querySelector(" + q(image) + ")?.complete", "long-name PNG for " + seat);
     const text = await evaluate("window.qaText");
-    const drawnName = text.filter(([, x, y]) => x >= 94 && x < 120 && y >= 824 && y <= 918).map(([line]) => line).join("");
+    const drawnName = text.filter(([, x, y]) => x >= 383 && x < 420 && y >= 773 && y <= 851).map(([line]) => line).join("");
     assert.equal(drawnName.replaceAll(" ", ""), name.replaceAll(" ", ""), seat + " full name");
     for (const value of values) assert.ok(text.some(([line]) => line === value), seat + " value " + value);
     await checkLayout(320, "dialog", "button, a[download]");
     await click(findAnother);
     await wait("!document.querySelector('dialog')", "reset after long-name result");
   }
+
+  await evaluate("window.qaText=[]");
+  await find("08EM001");
+  await verify();
+  await wait("document.querySelector(" + q(image) + ")?.complete", "sample with pending scholarship and rank");
+  const sampleText = await evaluate("window.qaText");
+  const [, nameLabelX, nameLabelY] = sampleText.find(([text]) => text === "Student Name");
+  const [, nameX, nameY] = sampleText.find(([text]) => text === "Arya Fixture");
+  assert.ok(nameLabelX < nameX && Math.abs(nameLabelY - nameY) < 26, "The student name and its label are inline");
+  const [, marksX, marksY] = sampleText.find(([text]) => text === "85");
+  const [, maximumX, maximumY] = sampleText.find(([text]) => text === "out of 100");
+  assert.ok(marksX === maximumX && marksY < maximumY, "The marks denominator is below the score");
+  assert.equal(sampleText.filter(([text]) => text === "To Be Declared").length, 2);
+  await click(download);
+  const sampleFile = join(artifacts, "Genius360-Result-08EM001.png");
+  for (let attempt = 0; attempt < 120 && !existsSync(sampleFile); attempt++) await delay(50);
+  assert.ok(existsSync(sampleFile), "The pending scholarship and rank sample was downloaded");
+  const samplePreviewHash = await evaluate(`(async () => {
+    const blob = await fetch(document.querySelector(${q(image)}).src);
+    const hash = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+    return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  })()`);
+  assert.equal(sha256(readFileSync(sampleFile)), samplePreviewHash);
 
   statusDate = new Date(noteCutoff - 6500);
   await viewport(1024);
