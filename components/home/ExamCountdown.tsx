@@ -5,6 +5,7 @@ import { examInfo } from "@/data/exam";
 import { answerKeyId, focusExamAnchor } from "@/lib/exam-anchor";
 import { useExamLifecycle } from "@/components/layout/ExamLifecycleProvider";
 import PostExamExperience from "./PostExamExperience";
+import { useResultPublication } from "./results/PublicationProvider";
 
 type CountdownValues = {
   days: number;
@@ -40,7 +41,8 @@ function getCountdown(remainingSeconds: number): CountdownValues {
 
 export default function ExamCountdown() {
   const lifecycle = useExamLifecycle();
-  const isPostExam = lifecycle?.phase === "POST_EXAM";
+  const resultsOpen = useResultPublication()?.open === true;
+  const isPostExam = resultsOpen || lifecycle?.phase === "POST_EXAM";
 
   useEffect(() => {
     if (!isPostExam) return;
@@ -57,16 +59,16 @@ export default function ExamCountdown() {
     return () => window.removeEventListener("hashchange", followAnswerKeyHash);
   }, [isPostExam]);
 
+  if (isPostExam) {
+    return <PostExamExperience year={examInfo.examDate.slice(0, 4)} resultsOpen={resultsOpen} />;
+  }
+
   if (!lifecycle) {
     return (
       <section aria-label="Exam status" className={`${sectionClass} grid min-h-[19rem] place-items-center sm:min-h-[15rem]`}>
         <p className="text-sm font-medium text-blue-100">Checking exam status…</p>
       </section>
     );
-  }
-
-  if (lifecycle.phase === "POST_EXAM") {
-    return <PostExamExperience year={examInfo.examDate.slice(0, 4)} />;
   }
 
   if (lifecycle.phase === "EXAM_DAY") {

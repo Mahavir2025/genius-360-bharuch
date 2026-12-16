@@ -21,7 +21,7 @@ const resultWeekdays = ["en-GB", "gu-IN"].map(
   (locale) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(resultDate),
 );
 
-export default function PostExamExperience({ year }: { year: string }) {
+export default function PostExamExperience({ year, resultsOpen }: { year: string; resultsOpen: boolean }) {
   const clarificationUrl = getClarificationFormUrl(postExamInfo.clarificationFormUrl);
 
   return (
@@ -40,16 +40,22 @@ export default function PostExamExperience({ year }: { year: string }) {
         </div>
         <h2 id="post-exam-title" className="mt-4">
           <span lang="gu" className="block text-xl leading-8 font-extrabold sm:text-2xl">
-            પરિણામ જાહેર થવાની તારીખ
+            {resultsOpen ? "પરીક્ષાનાં પરિણામો જાહેર થયાં છે." : "પરિણામ જાહેર થવાની તારીખ"}
           </span>
-          <span className="block text-sm leading-6 font-bold text-[#FFE5E8] sm:text-base">Official Result Date</span>
+          <span className="block text-sm leading-6 font-bold text-[#FFE5E8] sm:text-base">
+            {resultsOpen ? "Exam results are now available." : "Official Result Date"}
+          </span>
         </h2>
-        <time dateTime={postExamInfo.resultDate} className="mt-3 block text-[clamp(1.875rem,6vw,3.75rem)] leading-tight font-extrabold tracking-tight tabular-nums">
-          {formattedResultDate}
-        </time>
-        <p className="mt-1 text-sm leading-6 font-semibold text-[#FFE5E8] sm:text-base">
-          {resultWeekdays[0]} <span aria-hidden="true">·</span> <span lang="gu">{resultWeekdays[1]}</span>
-        </p>
+        {!resultsOpen && (
+          <>
+            <time dateTime={postExamInfo.resultDate} className="mt-3 block text-[clamp(1.875rem,6vw,3.75rem)] leading-tight font-extrabold tracking-tight tabular-nums">
+              {formattedResultDate}
+            </time>
+            <p className="mt-1 text-sm leading-6 font-semibold text-[#FFE5E8] sm:text-base">
+              {resultWeekdays[0]} <span aria-hidden="true">·</span> <span lang="gu">{resultWeekdays[1]}</span>
+            </p>
+          </>
+        )}
         <div className="mt-4 grid max-w-4xl gap-1 border-t border-white/30 pt-3 text-[#FFE5E8] sm:gap-x-6 md:grid-cols-2">
           <p lang="gu" className="text-base leading-7">
             તમામ વિદ્યાર્થીઓને ખૂબ ખૂબ શુભેચ્છાઓ!

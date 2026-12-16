@@ -10,6 +10,7 @@ import HowItWorks from "@/components/home/HowItWorks";
 import FinalCTA from "@/components/layout/FinalCTA";
 import OfflineRegistrationLocation from "@/components/layout/OfflineRegistrationLocation";
 import Footer from "@/components/layout/Footer";
+import ResultsSection from "@/components/home/results/ResultsSection";
 
 export default function Home() {
   return (
@@ -18,6 +19,7 @@ export default function Home() {
 
       <main>
         <Hero />
+        <ResultsSection />
         <ExamCountdown />
         <HallTicketSection />
         <section
