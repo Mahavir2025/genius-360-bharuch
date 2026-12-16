@@ -1,9 +1,4 @@
 export const resultArtwork = {
-  title: "Provisional Result",
-  portalTitle: "Check Provisional Result",
-  portalTitleGu: "કામચલાઉ પરિણામ જુઓ",
-  announcement: "Provisional results are now available.",
-  announcementGu: "કામચલાઉ પરિણામ જાહેર થયું છે",
   src: "/images/result-template.png",
   width: 1414,
   height: 2000,

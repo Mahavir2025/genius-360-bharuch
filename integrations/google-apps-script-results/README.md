@@ -72,7 +72,9 @@ CAPTCHA-only access is the office-approved policy. It provides abuse protection 
 
 ## Replace the artwork for final publication
 
-The original official asset is [public/images/result-template.png](../../public/images/result-template.png), 1414 × 2000 pixels. Its white panel spans approximately x=26–1372 and y=744–1256. The renderer clips its overlay to the inset rectangle in [lib/results/artwork.ts](../../lib/results/artwork.ts) and draws the rest at native resolution. For final publication, replace the file with the approved matching-size artwork and confirm its white panel accepts the same inset rectangle. Change the English and Gujarati titles and announcement copy in the artwork configuration to the office-approved final wording. Build, test the PNG against the new template, and release through the normal merge. Column entries alone cannot change the artwork or the publication wording.
+Replace [public/images/result-template.png](../../public/images/result-template.png) with the approved final artwork at the same path. Keep the image at 1414 × 2000 pixels and the white panel in the same position, approximately x=26–1372 and y=744–1256. Build, verify the PNG preview and download, and deploy the updated asset through the normal release process.
+
+The artwork identifies the result stage. The portal uses the same English and Gujarati copy and the same PNG filename pattern for both artworks. Keep the current publication setting when replacing the asset. The existing `provisional` value opens access for either artwork.
 
 ## Reproduce QA locally
 

@@ -5,7 +5,6 @@ import { ArrowRight, Search, ShieldCheck, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { answerKeyId, focusExamAnchor } from "@/lib/exam-anchor";
 import { resultsId, type SearchResults, type Selection, type StudentResult } from "@/lib/results/contracts";
-import { resultArtwork } from "@/lib/results/artwork";
 import { useResultPublication } from "./PublicationProvider";
 import ResultPreview, { resultTitle } from "./ResultPreview";
 import TurnstileWidget from "./TurnstileWidget";
@@ -253,6 +252,9 @@ function ResultsDialog({ content, siteKey, close, reset, onResult }: {
         <header className={styles.dialogHeader}>
           <h2 ref={heading} tabIndex={-1} id="results-dialog-title" className="text-lg leading-snug font-extrabold text-[#102e60] sm:text-xl">
             {result ? resultTitle(result) : "Security Verification"}
+            {result?.status === "declared" && (
+              <span lang="gu" className="block text-sm font-semibold">પરીક્ષાનું પરિણામ</span>
+            )}
           </h2>
           <button type="button" onClick={close} className={styles.close} aria-label="Close dialog">
             <X aria-hidden="true" className="size-5" />
@@ -295,8 +297,8 @@ export default function ResultsSection() {
         <div className={styles.shell}>
           <div className={styles.intro}>
             <ShieldCheck aria-hidden="true" className="mb-3 size-7 text-blue-200" />
-            <h2 id="results-title">{resultArtwork.portalTitle}</h2>
-            <p lang="gu" className="mt-2 font-bold text-blue-100">{resultArtwork.portalTitleGu}</p>
+            <h2 id="results-title">Check Result</h2>
+            <p lang="gu" className="mt-2 font-bold text-blue-100">પરિણામ જુઓ</p>
             <p className="mt-4 max-w-sm text-sm leading-6 text-blue-50">
               Find your Genius 360° result. Use the seat number on your Hall Ticket for the quickest search.
             </p>
@@ -309,7 +311,7 @@ export default function ResultsSection() {
         </div>
       ) : (
         <p id="results-title">
-          {status ? "Provisional results are currently closed." : "Checking result availability…"}
+          {status ? "Results are currently closed." : "Checking result availability…"}
         </p>
       )}
     </section>

@@ -10,7 +10,7 @@ import styles from "./results.module.css";
 export function resultTitle(result: StudentResult) {
   if (result.status === "absent") return "Student Absent";
   if (result.status === "pending") return "Result Yet to Be Declared";
-  return resultArtwork.title;
+  return "Exam Result";
 }
 
 export default function ResultPreview({ result, findAnother }: { result: StudentResult; findAnother: () => void }) {
@@ -46,7 +46,7 @@ export default function ResultPreview({ result, findAnother }: { result: Student
               // The preview and download intentionally share this exact client-generated PNG.
               // eslint-disable-next-line @next/next/no-img-element
               <img src={image} width={resultArtwork.width} height={resultArtwork.height}
-                alt={resultArtwork.title + " artwork for " + result.name + ". The result details are listed above."}
+                alt={"Exam result image for " + result.name + ". The result details are listed above."}
                 className={styles.artwork} />
             )}
             {!image && (failed ? (

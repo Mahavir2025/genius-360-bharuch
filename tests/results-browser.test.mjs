@@ -169,7 +169,10 @@ test("desktop and mobile portal, native dialog, fixed template pixels and identi
   await wait("document.querySelector('header a[href=\"/#results\"]')?.textContent.includes('Check Result')", "desktop results CTA");
   await click('header a[href="/#results"]', false);
   await wait('location.hash==="#results" && document.activeElement.id==="results"', "homepage hash and anchor focus");
-  await wait('document.querySelector("#post-exam-title")?.innerText.includes("Provisional")', "updated result announcement");
+  assert.equal(await evaluate('document.querySelector("#results-title").textContent'), "Check Result");
+  assert.equal(await evaluate('document.querySelector("#results [lang=gu]").textContent'), "પરિણામ જુઓ");
+  await wait('document.querySelector("#post-exam-title")?.innerText.includes("Exam results are now available.")', "result announcement");
+  assert.equal(await evaluate('document.querySelector("#post-exam-title [lang=gu]").textContent.trim()'), "પરીક્ષાનાં પરિણામો જાહેર થયાં છે.");
   assert.equal(await evaluate('document.querySelectorAll("main a[href^=\\"https://drive.google.com/drive/folders/\\"]").length'), 1);
   assert.equal(await evaluate('document.querySelectorAll("main a[href^=\\"https://docs.google.com/forms/\\"]").length'), 1);
   await find("GUJ090");
@@ -177,6 +180,10 @@ test("desktop and mobile portal, native dialog, fixed template pixels and identi
   await screenshot("desktop-search");
   await verify();
   await wait("document.querySelector(" + q(image) + ")?.complete", "desktop result PNG");
+  assert.equal(await evaluate("document.querySelector(" + q(heading) + ").innerText"), "Exam Result\nપરીક્ષાનું પરિણામ");
+  assert.equal(await evaluate("document.querySelector(" + q(image) + ").alt"),
+    "Exam result image for " + longName + ". The result details are listed above.");
+  assert.equal(await evaluate("document.querySelector(" + q(download) + ").download"), downloadName);
   await screenshot("desktop-result");
 
   const preview = await evaluate(["(async()=>{",

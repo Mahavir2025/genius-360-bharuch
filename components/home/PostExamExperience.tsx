@@ -2,7 +2,6 @@ import { ArrowUpRight, BookOpenCheck, CalendarDays, Clock3, MessageSquareText } 
 import { postExamInfo } from "@/data/post-exam";
 import { answerKeyId } from "@/lib/exam-anchor";
 import { getClarificationFormUrl } from "@/lib/exam-lifecycle";
-import { resultArtwork } from "@/lib/results/artwork";
 
 const steps = [
   { gu: "આન્સર કી જુઓ", en: "Check the official answer key.", background: "bg-[#D0E1FF]" },
@@ -41,10 +40,10 @@ export default function PostExamExperience({ year, resultsOpen }: { year: string
         </div>
         <h2 id="post-exam-title" className="mt-4">
           <span lang="gu" className="block text-xl leading-8 font-extrabold sm:text-2xl">
-            {resultsOpen ? resultArtwork.announcementGu : "પરિણામ જાહેર થવાની તારીખ"}
+            {resultsOpen ? "પરીક્ષાનાં પરિણામો જાહેર થયાં છે." : "પરિણામ જાહેર થવાની તારીખ"}
           </span>
           <span className="block text-sm leading-6 font-bold text-[#FFE5E8] sm:text-base">
-            {resultsOpen ? resultArtwork.announcement : "Official Result Date"}
+            {resultsOpen ? "Exam results are now available." : "Official Result Date"}
           </span>
         </h2>
         {!resultsOpen && (
