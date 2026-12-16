@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import ExamLifecycleProvider from "@/components/layout/ExamLifecycleProvider";
+import PublicationProvider from "@/components/home/results/PublicationProvider";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -23,7 +24,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${plusJakartaSans.variable} antialiased`}>
-        <ExamLifecycleProvider>{children}</ExamLifecycleProvider>
+        <PublicationProvider>
+          <ExamLifecycleProvider>{children}</ExamLifecycleProvider>
+        </PublicationProvider>
       </body>
     </html>
   );

@@ -1,0 +1,287 @@
+@font-face {
+  font-family: "Genius Gujarati";
+  src: url("/fonts/noto-sans-gujarati.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 400 800;
+  unicode-range: U+0951-0952, U+0964-0965, U+0A80-0AFF, U+200C-200D, U+20B9, U+25CC, U+A830-A839;
+}
+
+.section, .inactive, .dialog {
+  font-family: "Genius Gujarati", var(--font-plus-jakarta), system-ui, sans-serif;
+}
+
+.section, .inactive {
+  width: min(100%, 80rem);
+  margin-inline: auto;
+  scroll-margin-top: 5rem;
+  padding: 1rem;
+}
+
+.section:focus-visible, .inactive:focus-visible {
+  outline-offset: -4px;
+}
+
+.inactive {
+  padding-block: .65rem;
+  text-align: center;
+  color: #475569;
+  font-size: .875rem;
+}
+
+.shell {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #d9e4f4;
+  border-radius: 1.25rem;
+  background: #f5f8fd;
+  box-shadow: 0 12px 28px #102e6012;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1.35rem;
+  color: white;
+  background: #102e60;
+}
+
+.intro h2 {
+  max-width: 18ch;
+  font-size: clamp(1.7rem, 4vw, 2.65rem);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+
+.resources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin-top: .75rem;
+}
+
+.resources a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #fff;
+  font-size: .8rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.content {
+  min-width: 0;
+  padding: 1rem;
+}
+
+.form {
+  min-width: 0;
+  border: 1px solid #dbe5f5;
+  border-radius: 1rem;
+  background: white;
+  padding: .85rem;
+}
+
+.modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .45rem;
+}
+
+.mode > span {
+  display: grid;
+  min-height: 3.5rem;
+  align-content: center;
+  padding: .4rem;
+  color: #314764;
+  border: 1px solid #cbd8ea;
+  border-radius: .65rem;
+  background: #f8fafc;
+  font-size: .83rem;
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+}
+
+.mode input:checked + span {
+  border-color: #2355b1;
+  background: #eaf2ff;
+  box-shadow: inset 0 0 0 1px #2355b1;
+  color: #153b80;
+}
+
+.mode input:focus-visible + span {
+  outline: 2px solid #2458b7;
+  outline-offset: 2px;
+}
+
+.searchLine {
+  display: grid;
+  gap: .5rem;
+}
+
+.searchLine input {
+  min-width: 0;
+  width: 100%;
+  min-height: 3.05rem;
+  padding: .65rem .75rem;
+  border: 1px solid #9cafc8;
+  border-radius: .65rem;
+  color: #102e60;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.primary, .secondary, .close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 3rem;
+  padding: .5rem .85rem;
+  border-radius: .65rem;
+  text-align: center;
+  font-size: .875rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.primary {
+  color: white;
+  background: #b11226;
+}
+
+.primary:hover { background: #8d1421; }
+.primary:disabled { opacity: .58; cursor: default; }
+
+.secondary, .close {
+  color: #153b80;
+  background: #eaf2ff;
+}
+
+.secondary:hover, .close:hover { background: #dbe9ff; }
+
+.section :is(button, a, input):focus-visible, .dialog :is(button, a):focus-visible {
+  outline: 2px solid #2463c9;
+  outline-offset: 2px;
+}
+
+.notice {
+  margin: .85rem 0;
+  border-radius: .65rem;
+  padding: .65rem .75rem;
+  background: #fff5e9;
+  color: #6e3712;
+  font-size: .875rem;
+  line-height: 1.55;
+}
+
+.match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .6rem;
+  padding: .75rem;
+  border: 1px solid #dbe5f5;
+  border-radius: .75rem;
+  background: white;
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: min(calc(100% - 1rem), 43rem);
+  max-width: none;
+  max-height: calc(100dvh - max(.75rem, env(safe-area-inset-top)) - max(.75rem, env(safe-area-inset-bottom)));
+  margin: auto;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #dbe5f5;
+  border-radius: 1rem;
+  background: white;
+  color: #102e60;
+}
+
+.dialog::backdrop { background: #081c3bd5; }
+
+.dialogInner {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+.dialogHeader, .dialogFooter {
+  flex: 0 0 auto;
+  background: white;
+  padding-inline: max(.85rem, env(safe-area-inset-left)) max(.85rem, env(safe-area-inset-right));
+}
+
+.dialogHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  border-bottom: 1px solid #dbe5f5;
+  padding-block: .45rem;
+}
+
+.close { width: 3rem; flex-shrink: 0; }
+
+.scrollBody, .challenge {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: .9rem max(.85rem, env(safe-area-inset-right)) .9rem max(.85rem, env(safe-area-inset-left));
+  background: #f5f8fd;
+}
+
+.challenge > button { width: 100%; margin-top: .7rem; }
+
+.dialogFooter {
+  display: grid;
+  border-top: 1px solid #dbe5f5;
+  padding-top: .5rem;
+  padding-bottom: max(.5rem, env(safe-area-inset-bottom));
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .35rem;
+  margin: .7rem 0;
+}
+
+.summary div { border-radius: .65rem; background: #eaf2ff; padding: .5rem; }
+.summary dt { font-size: .7rem; font-weight: 700; }
+.summary dd { font-size: .83rem; font-weight: 800; overflow-wrap: anywhere; }
+
+.artwork {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 50dvh;
+  margin-inline: auto;
+  object-fit: contain;
+  border-radius: .5rem;
+}
+
+@media (min-width: 600px) {
+  .section { padding: 1.5rem; scroll-margin-top: 5.75rem; }
+  .intro, .content { padding: 1.5rem; }
+  .form { padding: 1.1rem; }
+  .searchLine { grid-template-columns: minmax(0, 1fr) auto; }
+}
+
+@media (min-width: 900px) {
+  .shell { grid-template-columns: 2fr 3fr; }
+  .intro, .content { padding: 2rem; }
+}
+
+@media (max-height: 440px) {
+  .dialogFooter { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+}

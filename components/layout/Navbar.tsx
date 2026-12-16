@@ -5,8 +5,10 @@ import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
 import ExamResourceLink from "./ExamResourceLink";
+import { useResultPublication } from "@/components/home/results/PublicationProvider";
+import { answerKeyId } from "@/lib/exam-anchor";
 
-const navigation = [
+const mainNavigation = [
   { label: "Home", href: "/" },
   { label: "Syllabus", href: "/syllabus" },
 ];
@@ -14,6 +16,10 @@ const navigation = [
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
+  const resultsOpen = useResultPublication()?.open === true;
+  const navigation = resultsOpen
+    ? [...mainNavigation, { label: "Answer Key", href: "/#" + answerKeyId }, { label: "Hall Ticket", href: "/#hall-ticket" }]
+    : mainNavigation;
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
