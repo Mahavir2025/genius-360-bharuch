@@ -58,8 +58,10 @@ test("enables only configured Google Forms responder destinations", () => {
   assert.equal(postExamInfo.answerKeysUrl, "https://drive.google.com/drive/folders/1LaML2M6C-7ZIvz4kN7CzthK8ui_VfTwc");
 });
 
-test("configures the official result date as an informational Thursday", () => {
+test("announces results for Thursday at 12:15 PM IST", () => {
   assert.equal(postExamInfo.resultDate, "2026-12-17");
   assert.equal(examInfo.result.date, postExamInfo.resultDate);
   assert.equal(new Date(postExamInfo.resultDate).getUTCDay(), 4);
+  assert.equal(postExamInfo.resultPublicationAt, "2026-12-17T12:15:00+05:30");
+  assert.equal(new Date(postExamInfo.resultPublicationAt).toISOString(), "2026-12-17T06:45:00.000Z");
 });

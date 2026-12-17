@@ -15,10 +15,14 @@ const cardClass = "flex min-w-0 flex-col rounded-2xl border p-4 text-white sm:p-
 const iconClass = "grid size-12 shrink-0 place-items-center rounded-xl border border-white/30 bg-white/10 text-white";
 const noteClass = "mt-3 rounded-xl border px-3 py-2.5 text-sm leading-6";
 
-const resultDate = new Date(postExamInfo.resultDate);
-const formattedResultDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(resultDate);
+const resultDate = new Date(postExamInfo.resultPublicationAt);
+const resultTimeZone = "Asia/Kolkata";
+const formattedResultDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: resultTimeZone }).format(resultDate);
+const formattedResultTime = new Intl.DateTimeFormat("en-US", {
+  hour: "numeric", minute: "2-digit", timeZone: resultTimeZone,
+}).format(resultDate);
 const resultWeekdays = ["en-GB", "gu-IN"].map(
-  (locale) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(resultDate),
+  (locale) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: resultTimeZone }).format(resultDate),
 );
 
 export default function PostExamExperience({ year, resultsOpen }: { year: string; resultsOpen: boolean }) {
@@ -40,16 +44,17 @@ export default function PostExamExperience({ year, resultsOpen }: { year: string
         </div>
         <h2 id="post-exam-title" className="mt-4">
           <span lang="gu" className="block text-xl leading-8 font-extrabold sm:text-2xl">
-            {resultsOpen ? "પરીક્ષાનાં પરિણામો જાહેર થયાં છે." : "પરિણામ જાહેર થવાની તારીખ"}
+            {resultsOpen ? "પરીક્ષાનાં પરિણામો જાહેર થયાં છે." : "પરિણામ જાહેર થવાની તારીખ અને સમય"}
           </span>
           <span className="block text-sm leading-6 font-bold text-[#FFE5E8] sm:text-base">
-            {resultsOpen ? "Exam results are now available." : "Official Result Date"}
+            {resultsOpen ? "Exam results are now available." : "Results are scheduled for"}
           </span>
         </h2>
         {!resultsOpen && (
           <>
-            <time dateTime={postExamInfo.resultDate} className="mt-3 block text-[clamp(1.875rem,6vw,3.75rem)] leading-tight font-extrabold tracking-tight tabular-nums">
+            <time dateTime={postExamInfo.resultPublicationAt} className="mt-3 block text-[clamp(1.875rem,6vw,3.75rem)] leading-tight font-extrabold tracking-tight tabular-nums">
               {formattedResultDate}
+              <span className="mt-1 block text-xl sm:text-2xl">{formattedResultTime} IST</span>
             </time>
             <p className="mt-1 text-sm leading-6 font-semibold text-[#FFE5E8] sm:text-base">
               {resultWeekdays[0]} <span aria-hidden="true">·</span> <span lang="gu">{resultWeekdays[1]}</span>
