@@ -103,7 +103,7 @@ export async function fixture(t) {
     await valkey?.stop();
   });
 
-  async function start({ browser = false, publication = "provisional", ...limits } = {}) {
+  async function start({ browser = false, publication = "provisional", ...overrides } = {}) {
     const port = await freePort();
     const base = "http://" + localHost + ":" + port;
     const origin = browser ? base : fixtureOrigin;
@@ -113,13 +113,14 @@ export async function fixture(t) {
     ], {
       windowsHide: true,
       env: {
-        ...process.env, ...limits, VERCEL: browser ? "" : "1", HALL_TICKET_MODE: "mock",
+        ...process.env, VERCEL: browser ? "" : "1", HALL_TICKET_MODE: "mock",
         RESULTS_FIXTURE_BASE: "http://" + localHost + ":" + webPort,
         RESULTS_ORIGIN: origin, RESULTS_PUBLICATION: publication, RESULTS_FIXTURE_CAPTCHA_CODE: fixtureCode,
         RESULTS_SESSION_SECRET: "2".repeat(64), RESULTS_APPS_SCRIPT_URL: "https://script.google.com/macros/s/FIXTURE/exec",
         RESULTS_APPS_SCRIPT_SECRET: scriptSecret,
         RESULTS_REDIS_URL: "https://results-fixture.upstash.io", RESULTS_REDIS_TOKEN: "fixture-redis-token",
         RESULTS_REDIS_NAMESPACE: namespace,
+        ...overrides,
       },
     });
     let output = "";
@@ -138,6 +139,7 @@ export async function fixture(t) {
         await response.body.cancel();
         return {
           base, origin,
+          get output() { return output; },
           async request(path, data, { ip = "192.0.2.1", cookie, headers } = {}) {
             const response = await fetch(base + "/api/results/" + path, data ? {
               method: "POST",

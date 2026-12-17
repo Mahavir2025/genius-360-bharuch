@@ -35,6 +35,38 @@ test("server publication gate treats off and future as closed, independently of 
   assert.equal((await active.request("status")).body.open, true);
 });
 
+test("open publication with invalid settings fails closed and logs only variable names", async (t) => {
+  const { state, start } = await fixture(t);
+  const invalid = {
+    RESULTS_ORIGIN: "",
+    RESULTS_SESSION_SECRET: "fixture-session-secret",
+    RESULTS_APPS_SCRIPT_SECRET: "fixture-script-secret",
+    RESULTS_APPS_SCRIPT_URL: "https://fixture.invalid",
+    RESULTS_REDIS_URL: "redis-cli --tls -u redis://default:fixture-password@fixture.upstash.io:6379",
+    RESULTS_REDIS_TOKEN: "",
+    RESULTS_REDIS_NAMESPACE: "fixture namespace",
+    RESULTS_LIMIT_SESSION_SEARCH: "0",
+    RESULTS_LIMIT_SESSION_CHALLENGE: "-1",
+    RESULTS_LIMIT_SESSION_VERIFY: "10000",
+    RESULTS_LIMIT_SESSION_RESULT: "1.5",
+    RESULTS_LIMIT_IP_SEARCH: "",
+    RESULTS_LIMIT_IP_CHALLENGE: " 2",
+    RESULTS_LIMIT_IP_RESULT: "no-limit",
+  };
+  const app = await start(invalid);
+  assert.deepEqual((await app.request("status")).body, { open: false });
+  const search = await app.request("search", bySeat("08EM001"));
+  assert.equal(search.status, 503);
+  assert.deepEqual(search.body, { error: "UNAVAILABLE" });
+  assert.deepEqual(app.output.split(/\r?\n/).filter((line) => line.includes("RESULTS_")), [
+    Object.keys(invalid).join(", "),
+  ]);
+  for (const value of ["fixture-session-secret", "fixture-script-secret", "fixture-password"]) {
+    assert.equal(app.output.includes(value), false);
+  }
+  assert.equal(state.sheetReads, 0);
+});
+
 test("search and result API validate formats, student binding, replay and session limits", async (t) => {
   const { state, start } = await fixture(t);
   const [app, twin] = await Promise.all([start(), start()]);
