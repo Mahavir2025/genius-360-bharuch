@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowRight, BookOpenCheck, CreditCard, GraduationCap, Headphones, IdCard, Pause, RefreshCw, Search, ShieldCheck, Ticket, UserRound, X } from "lucide-react";
+import { ArrowRight, GraduationCap, Headphones, IdCard, Pause, RefreshCw, Search, ShieldCheck, Ticket, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { answerKeyId, focusExamAnchor } from "@/lib/exam-anchor";
+import { focusExamAnchor } from "@/lib/exam-anchor";
 import { captchaDigits, captchaSeconds, resultsId, type CaptchaChallenge, type SearchResults, type Selection, type StudentResult } from "@/lib/results/contracts";
-import { formatStandard } from "@/lib/results/display";
+import { formatStandard, provisionalNoticeEndsAt } from "@/lib/results/display";
 import { useResultPublication } from "./PublicationProvider";
 import ResultPreview, { resultTitle } from "./ResultPreview";
 import styles from "./results.module.css";
@@ -239,8 +238,8 @@ function ResultsDialog({ content, provisional, close, reset, onResult }: {
             </span>
             <h2 ref={heading} tabIndex={-1} id="results-dialog-title">
               {result ? resultTitle(result, provisional) : "Security Verification"}
-              {result?.status === "declared" && (
-                <span lang="gu">{provisional ? "કામચલાઉ પરિણામ" : "પરીક્ષાનું પરિણામ"}</span>
+              {result?.status === "declared" && !provisional && (
+                <span lang="gu">પરીક્ષાનું પરિણામ</span>
               )}
             </h2>
           </div>
@@ -420,10 +419,19 @@ export default function ResultsSection() {
               <h2 id="results-title">{status.provisional ? "Provisional Result" : "Result"}</h2>
               <p lang="gu" className={styles.introTranslation}>{status.provisional ? "કામચલાઉ પરિણામ" : "પરિણામ જુઓ"}</p>
             </div>
-            <nav className={styles.resources} aria-label="Exam resources">
-              <Link href="/#hall-ticket"><CreditCard aria-hidden="true" size={17} /> Hall Ticket</Link>
-              <Link href={"/#" + answerKeyId}><BookOpenCheck aria-hidden="true" size={17} /> Answer Key &amp; Clarification</Link>
-            </nav>
+            {status.provisional && (
+              <aside id="final-result-announcement" className={styles.announcement} aria-label="Final result announcement">
+                <p>
+                  Final Result &amp; Rank will be declared on{" "}
+                  <time dateTime={provisionalNoticeEndsAt}>Monday, 21 December 2026, at <span>12:00 PM (IST)</span></time>.
+                </p>
+                <p lang="gu">
+                  અંતિમ પરિણામ અને રેન્ક{" "}
+                  <time dateTime={provisionalNoticeEndsAt}>સોમવાર, 21 ડિસેમ્બર 2026ના રોજ બપોરે <span>12:00 વાગ્યે</span></time>{" "}
+                  જાહેર કરવામાં આવશે.
+                </p>
+              </aside>
+            )}
           </header>
           <div className={styles.content}><ResultsForm provisional={status.provisional} /></div>
         </div>

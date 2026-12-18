@@ -114,11 +114,11 @@ function ProvisionalNotice() {
     <aside className={styles.provisionalNotice} aria-labelledby="results-important-note">
       <h3 id="results-important-note"><span aria-hidden="true">📢</span> Important Note:</h3>
       <p>For any doubts regarding the Answer Key or marks, please visit the class and report them for verification.</p>
-      <p>Final Result &amp; Rank will be declared on <time dateTime={provisionalNoticeEndsAt}>21st December 2026 (Monday) at <span>10:00 AM</span></time>.</p>
+      <p>Final Result &amp; Rank will be declared on <time dateTime={provisionalNoticeEndsAt}>21st December 2026 (Monday) at <span>12:00 PM (IST)</span></time>.</p>
       <div lang="gu">
         <h3><span aria-hidden="true">📢</span> મહત્વપૂર્ણ સૂચના:</h3>
         <p>Answer Key અથવા માર્ક્સ અંગે કોઈ મૂંઝવણ હોય તો કૃપા કરીને ક્લાસ પર આવીને જાણ કરવી.</p>
-        <p>અંતિમ પરિણામ અને Rank <time dateTime={provisionalNoticeEndsAt}>21 ડિસેમ્બર, 2026 (સોમવાર) સવારે <span>10:00 વાગ્યે</span></time> જાહેર થશે.</p>
+        <p>અંતિમ પરિણામ અને Rank <time dateTime={provisionalNoticeEndsAt}>21 ડિસેમ્બર, 2026 (સોમવાર) બપોરે <span>12:00 વાગ્યે</span></time> જાહેર થશે.</p>
       </div>
     </aside>
   );

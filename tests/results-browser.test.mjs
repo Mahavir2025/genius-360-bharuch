@@ -14,7 +14,8 @@ const browserPath = process.env.RESULTS_TEST_CHROMIUM ??
 const artifactRoot = resolve(process.env.RESULTS_QA_OUTPUT ?? "coverage/results-artifacts");
 const downloadName = "Genius360-Result-GUJ090.png";
 const viewportWidths = [320, 360, 375, 390, 430, 768, 1024, 1440, 1920];
-const noteCutoff = Date.parse("2026-12-21T10:00:00+05:30");
+const finalResultTime = "2026-12-21T12:00:00+05:30";
+const noteCutoff = Date.parse(finalResultTime);
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 
 test("responsive results, keyboard and audio, notice cutoff, and identical PNG download", { timeout: 120_000 }, async (t) => {
@@ -236,6 +237,14 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
   await wait('location.hash==="#results" && document.activeElement.id==="results"', "homepage hash and anchor focus");
   assert.equal(await evaluate('document.querySelector("#results-title").textContent'), "Provisional Result");
   assert.equal(await evaluate('document.querySelector("#results [lang=gu]").textContent'), "કામચલાઉ પરિણામ");
+  assert.equal(await evaluate('document.querySelectorAll("#results header a").length'), 0);
+  assert.equal(await evaluate('document.querySelector("#final-result-announcement p").innerText.trim()'),
+    "Final Result & Rank will be declared on Monday, 21 December 2026, at 12:00 PM (IST).");
+  assert.equal(await evaluate('document.querySelector("#final-result-announcement [lang=gu]").innerText.trim()'),
+    "અંતિમ પરિણામ અને રેન્ક સોમવાર, 21 ડિસેમ્બર 2026ના રોજ બપોરે 12:00 વાગ્યે જાહેર કરવામાં આવશે.");
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("#final-result-announcement time"), time => time.dateTime)'),
+    [finalResultTime, finalResultTime]);
+  assert.ok(await evaluate('["Hall Ticket", "Answer Key"].every(label => Array.from(document.querySelectorAll(\'nav[aria-label="Main navigation"] a\')).some(a => a.textContent.trim() === label))'));
   await wait('document.querySelector("#post-exam-title")?.innerText.includes("Exam results are now available.")', "result announcement");
   assert.equal(await evaluate('document.querySelector("#post-exam-title [lang=gu]").textContent.trim()'), "પરીક્ષાનાં પરિણામો જાહેર થયાં છે.");
   assert.equal(await evaluate('document.querySelectorAll("main a[href^=\\"https://drive.google.com/drive/folders/\\"]").length'), 1);
@@ -259,19 +268,22 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
   await screenshot("desktop-captcha");
   await verify({ audio: true, alreadyOpen: true, keyboard: true });
   await wait("document.querySelector(" + q(image) + ")?.complete", "desktop result PNG");
-  assert.equal(await evaluate("document.querySelector(" + q(heading) + ").innerText"), "Provisional Result\nકામચલાઉ પરિણામ");
+  assert.equal(await evaluate("document.querySelector(" + q(heading) + ").innerText"), "Provisional Result");
   assert.equal(await evaluate("document.querySelector(" + q(image) + ").alt"),
     "Exam result artwork for " + longName);
   const noteText = await evaluate("document.querySelector('dialog aside').innerText.replace(/\\s+/g,' ')");
   for (const expected of [
     "📢 Important Note:",
     "For any doubts regarding the Answer Key or marks, please visit the class and report them for verification.",
-    "Final Result & Rank will be declared on 21st December 2026 (Monday) at 10:00 AM.",
+    "Final Result & Rank will be declared on 21st December 2026 (Monday) at 12:00 PM (IST).",
     "📢 મહત્વપૂર્ણ સૂચના:",
     "Answer Key અથવા માર્ક્સ અંગે કોઈ મૂંઝવણ હોય તો કૃપા કરીને ક્લાસ પર આવીને જાણ કરવી.",
-    "અંતિમ પરિણામ અને Rank 21 ડિસેમ્બર, 2026 (સોમવાર) સવારે 10:00 વાગ્યે જાહેર થશે.",
+    "અંતિમ પરિણામ અને Rank 21 ડિસેમ્બર, 2026 (સોમવાર) બપોરે 12:00 વાગ્યે જાહેર થશે.",
   ]) assert.ok(noteText.includes(expected), expected);
-  assert.equal(await evaluate("document.querySelector('dialog time').dateTime"), "2026-12-21T10:00:00+05:30");
+  assert.ok(await evaluate(`Array.from(document.querySelectorAll("dialog aside :is(h3, p, time)"))
+    .every(element => getComputedStyle(element).color === "rgb(180, 20, 43)")`));
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('dialog time'), time => time.dateTime)"),
+    [finalResultTime, finalResultTime]);
   for (const width of viewportWidths) {
     await checkLayout(width, "dialog", "button, a[download], a[target=_blank]");
     assert.ok(await evaluate("document.querySelector(" + q(download) + ").getBoundingClientRect().bottom <= innerHeight"));
@@ -321,6 +333,7 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
   await send("Page.navigate", { url: app.base + "/syllabus" });
   await wait("!!document.querySelector('header a[href=\"/#results\"]')", "mobile CTA on syllabus");
   await click('button[aria-label="Open navigation menu"]', false);
+  assert.ok(await evaluate('Array.from(document.querySelectorAll(\'nav[aria-label="Mobile navigation"] a\')).some(a => a.textContent.trim() === "Answer Key")'));
   assert.ok(await evaluate('Array.from(document.querySelectorAll("nav[aria-label=\\"Mobile navigation\\"] a")).some(a=>a.textContent==="Hall Ticket")'));
   await click('nav[aria-label="Mobile navigation"] a[href="/#results"]', false);
   await wait('location.pathname==="/" && location.hash==="#results" && !!document.querySelector("#result-query")', "cross-page result link");
@@ -398,13 +411,14 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
   statusDate = new Date(noteCutoff - 6500);
   await viewport(1024);
   await send("Page.navigate", { url: app.base + "/?check=cutoff#results" });
-  await wait('document.querySelector("#results-title")?.textContent === "Provisional Result"', "provisional title before the cutoff");
+  await wait('document.querySelector("#results-title")?.textContent === "Provisional Result" && !!document.querySelector("#final-result-announcement")',
+    "provisional title and final result announcement before the cutoff");
   await find("GUJ090");
   await verify();
   await wait("!!document.querySelector(" + q(note) + ")", "visible notice before the cutoff");
   statusDate = new Date(noteCutoff + 1000);
-  await wait('document.querySelector("#results-title")?.textContent === "Result" && !document.querySelector(' + q(note) + ')',
-    "retirement of the notice and provisional title without navigation", 12000);
+  await wait('document.querySelector("#results-title")?.textContent === "Result" && !document.querySelector("#final-result-announcement") && !document.querySelector(' + q(note) + ')',
+    "retirement of the announcement, notice and provisional title without navigation", 12000);
   assert.equal(await evaluate("document.querySelector(" + q(heading) + ").innerText"), "Result\nપરીક્ષાનું પરિણામ");
   assert.ok(await evaluate("!!document.querySelector(" + q(download) + ")"));
   assert.equal(await evaluate('document.querySelector("#post-exam-title")?.innerText.includes("Final")'), false);
