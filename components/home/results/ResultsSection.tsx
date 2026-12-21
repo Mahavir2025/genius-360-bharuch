@@ -4,9 +4,10 @@ import { ArrowRight, GraduationCap, Headphones, IdCard, Pause, RefreshCw, Search
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { focusExamAnchor } from "@/lib/exam-anchor";
 import { captchaDigits, captchaSeconds, resultsId, type CaptchaChallenge, type SearchResults, type Selection, type StudentResult } from "@/lib/results/contracts";
-import { formatStandard, provisionalNoticeEndsAt } from "@/lib/results/display";
+import { formatStandard } from "@/lib/results/display";
 import { useResultPublication } from "./PublicationProvider";
 import ResultPreview, { resultTitle } from "./ResultPreview";
+import FinalResultAnnouncement from "./FinalResultAnnouncement";
 import styles from "./results.module.css";
 
 type Mode = "seat" | "name";
@@ -63,7 +64,7 @@ function useRetry(notice: Notice | null) {
   return retryUntil > readyAt;
 }
 
-function ResultsForm({ provisional }: { provisional: boolean }) {
+function ResultsForm() {
   const [mode, setMode] = useState<Mode>("seat");
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<SearchResults | null>(null);
@@ -200,15 +201,15 @@ function ResultsForm({ provisional }: { provisional: boolean }) {
       )}
 
       {dialog && (
-        <ResultsDialog content={dialog} provisional={provisional} close={close} reset={reset}
+        <ResultsDialog content={dialog} close={close} reset={reset}
           onResult={(result) => setDialog({ result })} />
       )}
     </>
   );
 }
 
-function ResultsDialog({ content, provisional, close, reset, onResult }: {
-  content: DialogContent; provisional: boolean; close: () => void; reset: () => void; onResult: (result: StudentResult) => void;
+function ResultsDialog({ content, close, reset, onResult }: {
+  content: DialogContent; close: () => void; reset: () => void; onResult: (result: StudentResult) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -238,8 +239,8 @@ function ResultsDialog({ content, provisional, close, reset, onResult }: {
             </span>
             <h2 ref={heading} tabIndex={-1} id="results-dialog-title">
               {result ? resultTitle(result) : "Security Verification"}
-              {result?.status === "declared" && !provisional && (
-                <span lang="gu">કામચલાઉ પરિણામ</span>
+              {result?.status === "declared" && (
+                <span lang="gu">અંતિમ પરિણામ</span>
               )}
             </h2>
           </div>
@@ -248,7 +249,7 @@ function ResultsDialog({ content, provisional, close, reset, onResult }: {
           </button>
         </header>
         {"selection" in content && <VerificationForm selection={content.selection} reset={reset} onResult={onResult} />}
-        {result && <ResultPreview result={result} provisional={provisional} findAnother={reset} />}
+        {result && <ResultPreview result={result} findAnother={reset} />}
       </div>
     </dialog>
   );
@@ -416,24 +417,12 @@ export default function ResultsSection() {
           <header className={styles.intro}>
             <div>
               <p className={styles.brandLabel}>Genius 360°</p>
-              <h2 id="results-title">Provisional Result</h2>
-              <p lang="gu" className={styles.introTranslation}>કામચલાઉ પરિણામ</p>
+              <h2 id="results-title">Final Result</h2>
+              <p lang="gu" className={styles.introTranslation}>અંતિમ પરિણામ</p>
             </div>
-            {status.provisional && (
-              <aside id="final-result-announcement" className={styles.announcement} aria-label="Final result announcement">
-                <p>
-                  Final Result &amp; Rank will be declared on{" "}
-                  <time dateTime={provisionalNoticeEndsAt}>Monday, 21 December 2026, at <span>12:00 PM (IST)</span></time>.
-                </p>
-                <p lang="gu">
-                  અંતિમ પરિણામ અને રેન્ક{" "}
-                  <time dateTime={provisionalNoticeEndsAt}>સોમવાર, 21 ડિસેમ્બર 2026ના રોજ બપોરે <span>12:00 વાગ્યે</span></time>{" "}
-                  જાહેર કરવામાં આવશે.
-                </p>
-              </aside>
-            )}
+            <FinalResultAnnouncement />
           </header>
-          <div className={styles.content}><ResultsForm provisional={status.provisional} /></div>
+          <div className={styles.content}><ResultsForm /></div>
         </div>
       ) : (
         <p id="results-title">

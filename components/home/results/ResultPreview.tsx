@@ -4,18 +4,19 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, Award, Download, FileChartColumnIncreasing, Medal, Search } from "lucide-react";
 import { pendingLabel, type DeclaredResult, type StudentResult } from "@/lib/results/contracts";
 import { resultArtwork } from "@/lib/results/artwork";
-import { formatStandard, provisionalNoticeEndsAt } from "@/lib/results/display";
+import { formatStandard } from "@/lib/results/display";
 import { createResultPng, resultFilename } from "@/lib/results/png";
+import FinalResultAnnouncement from "./FinalResultAnnouncement";
 import styles from "./results.module.css";
 
 export function resultTitle(result: StudentResult) {
   if (result.status === "absent") return "Student Absent";
   if (result.status === "pending") return "Result Yet to Be Declared";
-  return "Provisional Result";
+  return "Final Result";
 }
 
-export default function ResultPreview({ result, provisional, findAnother }: {
-  result: StudentResult; provisional: boolean; findAnother: () => void;
+export default function ResultPreview({ result, findAnother }: {
+  result: StudentResult; findAnother: () => void;
 }) {
   const [image, setImage] = useState<string>();
   const [failed, setFailed] = useState(false);
@@ -50,7 +51,7 @@ export default function ResultPreview({ result, provisional, findAnother }: {
             {result.status === "absent" && <p lang="gu" className={styles.studentMessage}>વિદ્યાર્થી પરીક્ષામાં ગેરહાજર હતા.</p>}
             {result.status === "pending" && <p lang="gu" className={styles.studentMessage}>પરિણામ ટૂંક સમયમાં જાહેર થશે.</p>}
             {result.status === "declared" && <Summary result={result} />}
-            {result.status === "declared" && provisional && <ProvisionalNotice />}
+            {result.status === "declared" && <FinalResultAnnouncement />}
           </div>
           {result.status === "declared" && (
             <figure className={styles.artworkFrame}>
@@ -106,20 +107,5 @@ function Summary({ result }: { result: DeclaredResult }) {
         <dd className={result.rank === null ? styles.pendingValue : undefined}>{result.rank ?? pendingLabel}</dd>
       </div>
     </dl>
-  );
-}
-
-function ProvisionalNotice() {
-  return (
-    <aside className={styles.provisionalNotice} aria-labelledby="results-important-note">
-      <h3 id="results-important-note"><span aria-hidden="true">📢</span> Important Note:</h3>
-      <p>For any doubts regarding the Answer Key or marks, please visit the class and report them for verification.</p>
-      <p>Final Result &amp; Rank will be declared on <time dateTime={provisionalNoticeEndsAt}>21st December 2026 (Monday) at <span>12:00 PM (IST)</span></time>.</p>
-      <div lang="gu">
-        <h3><span aria-hidden="true">📢</span> મહત્વપૂર્ણ સૂચના:</h3>
-        <p>Answer Key અથવા માર્ક્સ અંગે કોઈ મૂંઝવણ હોય તો કૃપા કરીને ક્લાસ પર આવીને જાણ કરવી.</p>
-        <p>અંતિમ પરિણામ અને Rank <time dateTime={provisionalNoticeEndsAt}>21 ડિસેમ્બર, 2026 (સોમવાર) બપોરે <span>12:00 વાગ્યે</span></time> જાહેર થશે.</p>
-      </div>
-    </aside>
   );
 }

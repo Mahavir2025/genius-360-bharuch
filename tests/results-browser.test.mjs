@@ -14,11 +14,9 @@ const browserPath = process.env.RESULTS_TEST_CHROMIUM ??
 const artifactRoot = resolve(process.env.RESULTS_QA_OUTPUT ?? "coverage/results-artifacts");
 const downloadName = "Genius360-Result-GUJ090.png";
 const viewportWidths = [320, 360, 375, 390, 430, 768, 1024, 1440, 1920];
-const finalResultTime = "2026-12-21T12:00:00+05:30";
-const noteCutoff = Date.parse(finalResultTime);
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 
-test("responsive results, keyboard and audio, notice cutoff, and identical PNG download", { timeout: 120_000 }, async (t) => {
+test("final results, responsive layout, keyboard and audio, manual publication gate and identical PNG downloads", { timeout: 120_000 }, async (t) => {
   assert.ok(existsSync(browserPath), "Set RESULTS_TEST_CHROMIUM to your Chrome or Chromium executable.");
   mkdirSync(artifactRoot, { recursive: true });
   const artifacts = mkdtempSync(join(artifactRoot, "run-"));
@@ -65,7 +63,9 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
   const callbacks = new Map();
   let id = 0;
   const exceptions = [];
+  const artworkRequests = [];
   let statusDate = new Date("2026-12-16T12:00:00+05:30");
+  let publicationOpen = true;
   function send(method, params = {}) {
     return new Promise((resolve, reject) => {
       const messageId = ++id;
@@ -91,9 +91,12 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
     if (event.method === "Runtime.exceptionThrown") exceptions.push(event.params.exceptionDetails.text);
     if (event.method === "Fetch.requestPaused") {
       const { requestId, request } = event.params;
+      if (request.url.startsWith(app.base + "/images/result-template.png")) artworkRequests.push(request.url);
       const local = request.url.startsWith(app.base + "/") || /^data:(image\/png|audio\/wav);/.test(request.url);
       const operation = request.url === app.base + "/api/results/status" ? (async () => {
         const response = await fetch(request.url);
+        const body = await response.json();
+        if (!publicationOpen) Object.assign(body, { open: false, refreshIn: 1 });
         await send("Fetch.fulfillRequest", {
           requestId,
           responseCode: response.status,
@@ -102,7 +105,7 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
             { name: "Cache-Control", value: "no-store" },
             { name: "Date", value: statusDate.toUTCString() },
           ],
-          body: Buffer.from(await response.text()).toString("base64"),
+          body: Buffer.from(JSON.stringify(body)).toString("base64"),
         });
       })() : local ? send("Fetch.continueRequest", { requestId })
         : send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
@@ -174,7 +177,7 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
   const select = "#results li button";
   const download = "dialog a[download]";
   const findAnother = "dialog > div > div:last-child button";
-  const note = "#results-important-note";
+  const note = "[data-final-result-announcement]";
   const captchaImage = 'dialog img[src^="data:image/png"]';
   async function find(seat) {
     await click("#result-query");
@@ -230,20 +233,28 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
       "URL.revokeObjectURL=(url)=>{window.qaRevoked.push(url);return revoke.call(URL,url);};",
     ].join("\n"),
   });
+  const announcementText = [
+    "નોંધ: શિષ્યવૃત્તિની વિગતો અને વિદ્યાર્થીઓના અંતિમ ક્રમાંક (રેન્ક) ગુરુવાર, ૨૪ ડિસેમ્બર ૨૦૨૬ના રોજ જાહેર કરવામાં આવશે.",
+    "Note: Scholarship details and final student ranks will be displayed on Thursday, 24/12/2026.",
+  ];
+  async function checkAnnouncements() {
+    assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("#results > div > header [data-final-result-announcement] p"), p => p.textContent.replace(/\\s+/g, " ").trim())'), announcementText);
+    if (await evaluate('!!document.querySelector("dialog [data-result-preview]")')) {
+      assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("dialog [data-final-result-announcement] p"), p => p.textContent.replace(/\\s+/g, " ").trim())'), announcementText);
+      assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("dialog [data-final-result-announcement] time"), t => t.dateTime)'), ["2026-12-24", "2026-12-24"]);
+    }
+    assert.equal(await evaluate('Array.from(document.querySelectorAll("h1,h2,h3")).some(h => /Provisional Result|કામચલાઉ પરિણામ/.test(h.textContent))'), false);
+    assert.equal(await evaluate('!!document.querySelector("#final-result-announcement, #results-important-note")'), false);
+  }
   await viewport(1440);
   await send("Page.navigate", { url: app.base + "/" });
   await wait("document.querySelector('header a[href=\"/#results\"]')?.textContent.includes('Check Result')", "desktop results CTA");
   await click('header a[href="/#results"]', false);
   await wait('location.hash==="#results" && document.activeElement.id==="results"', "homepage hash and anchor focus");
-  assert.equal(await evaluate('document.querySelector("#results-title").textContent'), "Provisional Result");
-  assert.equal(await evaluate('document.querySelector("#results [lang=gu]").textContent'), "કામચલાઉ પરિણામ");
+  assert.equal(await evaluate('document.querySelector("#results-title").textContent'), "Final Result");
+  assert.equal(await evaluate('document.querySelector("#results [lang=gu]").textContent'), "અંતિમ પરિણામ");
   assert.equal(await evaluate('document.querySelectorAll("#results header a").length'), 0);
-  assert.equal(await evaluate('document.querySelector("#final-result-announcement p").innerText.trim()'),
-    "Final Result & Rank will be declared on Monday, 21 December 2026, at 12:00 PM (IST).");
-  assert.equal(await evaluate('document.querySelector("#final-result-announcement [lang=gu]").innerText.trim()'),
-    "અંતિમ પરિણામ અને રેન્ક સોમવાર, 21 ડિસેમ્બર 2026ના રોજ બપોરે 12:00 વાગ્યે જાહેર કરવામાં આવશે.");
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("#final-result-announcement time"), time => time.dateTime)'),
-    [finalResultTime, finalResultTime]);
+  assert.equal(await evaluate('!!document.querySelector("#final-result-announcement")'), false);
   assert.ok(await evaluate('["Hall Ticket", "Answer Key"].every(label => Array.from(document.querySelectorAll(\'nav[aria-label="Main navigation"] a\')).some(a => a.textContent.trim() === label))'));
   await wait('document.querySelector("#post-exam-title")?.innerText.includes("Exam results are now available.")', "result announcement");
   assert.equal(await evaluate('document.querySelector("#post-exam-title [lang=gu]").textContent.trim()'), "પરીક્ષાનાં પરિણામો જાહેર થયાં છે.");
@@ -259,6 +270,7 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
   }
   await viewport(1440);
   await evaluate('document.querySelector("#results").scrollIntoView({block:"start",behavior:"instant"})');
+  await checkAnnouncements();
   await screenshot("desktop-search");
   await openVerification();
   for (const width of viewportWidths) {
@@ -268,28 +280,17 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
   await screenshot("desktop-captcha");
   await verify({ audio: true, alreadyOpen: true, keyboard: true });
   await wait("document.querySelector(" + q(image) + ")?.complete", "desktop result PNG");
-  assert.equal(await evaluate("document.querySelector(" + q(heading) + ").innerText"), "Provisional Result");
+  assert.equal(await evaluate("document.querySelector(" + q(heading) + ").innerText"), "Final Result\nઅંતિમ પરિણામ");
   assert.equal(await evaluate("document.querySelector(" + q(image) + ").alt"),
     "Exam result artwork for " + longName);
-  const noteText = await evaluate("document.querySelector('dialog aside').innerText.replace(/\\s+/g,' ')");
-  for (const expected of [
-    "📢 Important Note:",
-    "For any doubts regarding the Answer Key or marks, please visit the class and report them for verification.",
-    "Final Result & Rank will be declared on 21st December 2026 (Monday) at 12:00 PM (IST).",
-    "📢 મહત્વપૂર્ણ સૂચના:",
-    "Answer Key અથવા માર્ક્સ અંગે કોઈ મૂંઝવણ હોય તો કૃપા કરીને ક્લાસ પર આવીને જાણ કરવી.",
-    "અંતિમ પરિણામ અને Rank 21 ડિસેમ્બર, 2026 (સોમવાર) બપોરે 12:00 વાગ્યે જાહેર થશે.",
-  ]) assert.ok(noteText.includes(expected), expected);
-  assert.ok(await evaluate(`Array.from(document.querySelectorAll("dialog aside :is(h3, p, time)"))
-    .every(element => getComputedStyle(element).color === "rgb(180, 20, 43)")`));
-  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('dialog time'), time => time.dateTime)"),
-    [finalResultTime, finalResultTime]);
+  assert.equal(await evaluate("!!document.querySelector(" + q(note) + ")"), true);
   for (const width of viewportWidths) {
     await checkLayout(width, "dialog", "button, a[download], a[target=_blank]");
     assert.ok(await evaluate("document.querySelector(" + q(download) + ").getBoundingClientRect().bottom <= innerHeight"));
   }
   await viewport(1440);
   assert.equal(await evaluate("document.querySelector(" + q(download) + ").download"), downloadName);
+  await checkAnnouncements();
   await screenshot("desktop-result");
 
   const preview = await evaluate(["(async()=>{",
@@ -324,7 +325,10 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
   for (let attempt = 0; attempt < 120 && !existsSync(file); attempt++) await delay(50);
   assert.ok(existsSync(file), "No PNG was downloaded.");
   assert.deepEqual(readFileSync(file), Buffer.from(preview.data, "base64"));
-  t.diagnostic("1414×2000; " + preview.outside + " altered pixels outside the panel; preview/download SHA-256 " + sha256(readFileSync(file)));
+  const png = readFileSync(file);
+  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1414, 2000]);
+  t.diagnostic("1414×2000; " + preview.outside + " altered pixels outside the panel; preview/download SHA-256 " + sha256(png));
 
   await key("Escape", 27);
   await wait("!document.querySelector('dialog') && document.activeElement.matches(" + q(select) + ")", "Escape and restored focus");
@@ -347,9 +351,29 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
   await wait("document.querySelector(" + q(image) + ")?.complete", "mobile result PNG");
   assert.ok(await evaluate("document.querySelector('dialog').getBoundingClientRect().width <= 390 && document.querySelector(" +
     q(download) + ").getBoundingClientRect().bottom <= 844"));
+  await checkAnnouncements();
   await screenshot("mobile-result");
   await evaluate("document.querySelector(" + q(image) + ").scrollIntoView({block:'center',behavior:'instant'})");
   await screenshot("mobile-artwork");
+  const mobileDownloads = join(artifacts, "mobile-downloads");
+  mkdirSync(mobileDownloads);
+  await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: mobileDownloads });
+  await click(download);
+  const mobileFile = join(mobileDownloads, downloadName);
+  for (let attempt = 0; attempt < 120 && !existsSync(mobileFile); attempt++) await delay(50);
+  assert.ok(existsSync(mobileFile), "No mobile PNG was downloaded.");
+  const mobilePreview = await evaluate(`(async () => {
+    const image = document.querySelector(${q(image)});
+    const anchor = document.querySelector(${q(download)});
+    const bytes = new Uint8Array(await fetch(image.src).then(r => r.arrayBuffer()));
+    return { width: image.naturalWidth, height: image.naturalHeight,
+      sameUrl: image.src === anchor.href, data: btoa(Array.from(bytes, v => String.fromCharCode(v)).join("")) };
+  })()`);
+  assert.deepEqual([mobilePreview.width, mobilePreview.height], [1414, 2000]);
+  assert.ok(mobilePreview.sameUrl);
+  assert.deepEqual(readFileSync(mobileFile), Buffer.from(mobilePreview.data, "base64"));
+  assert.deepEqual(readFileSync(mobileFile), png, "Desktop and mobile download the same native-resolution PNG.");
+  await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: artifacts });
   await click(findAnother);
   await wait("!document.querySelector('dialog') && document.activeElement.id==='result-query'", "Find Another Student resets focus");
   await send("Network.clearBrowserCookies");
@@ -415,20 +439,32 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
   })()`);
   assert.equal(sha256(readFileSync(sampleFile)), samplePreviewHash);
 
-  statusDate = new Date(noteCutoff - 6500);
-  await viewport(1024);
-  await send("Page.navigate", { url: app.base + "/?check=cutoff#results" });
-  await wait('document.querySelector("#results-title")?.textContent === "Provisional Result" && !!document.querySelector("#final-result-announcement")',
-    "provisional title and final result announcement before the cutoff");
-  await find("GUJ090");
-  await verify();
-  await wait("!!document.querySelector(" + q(note) + ")", "visible notice before the cutoff");
-  statusDate = new Date(noteCutoff + 1000);
-  await wait('document.querySelector("#results-title")?.textContent === "Provisional Result" && !document.querySelector("#final-result-announcement") && !document.querySelector(' + q(note) + ')',
-    "retirement of the announcement and notice while preserving the provisional title without navigation", 12000);
-  assert.equal(await evaluate("document.querySelector(" + q(heading) + ").innerText"), "Provisional Result\nકામચલાઉ પરિણામ");
-  assert.ok(await evaluate("!!document.querySelector(" + q(download) + ")"));
+  for (const date of ["2000-01-01T00:00:00Z", "2099-01-01T00:00:00Z"]) {
+    statusDate = new Date(date);
+    await viewport(1024);
+    await send("Page.navigate", { url: app.base + "/?check=date-independent&date=" + date + "#results" });
+    await wait('document.querySelector("#results-title")?.textContent === "Final Result"', "final heading regardless of date");
+    assert.equal(await evaluate('!!document.querySelector("#final-result-announcement")'), false);
+    await find("GUJ090");
+    await verify();
+    await wait("document.querySelector(" + q(image) + ")?.naturalWidth === 1414", "final PNG regardless of date");
+    assert.equal(await evaluate("document.querySelector(" + q(heading) + ").innerText"), "Final Result\nઅંતિમ પરિણામ");
+    assert.equal(await evaluate("!!document.querySelector(" + q(note) + ")"), true);
+    assert.ok(await evaluate("!!document.querySelector(" + q(download) + ")"));
+    await checkAnnouncements();
+  }
+  publicationOpen = false;
+  await send("Page.navigate", { url: app.base + "/?check=closed-gate#results" });
+  await wait('document.querySelector("#results-title")?.textContent === "Results are currently closed."', "closed server gate despite future date");
+  await delay(1500);
+  assert.equal(await evaluate('!!document.querySelector("#result-query")'), false);
+  assert.equal(await evaluate('document.querySelector("#results-title").textContent'), "Results are currently closed.");
+  publicationOpen = true;
+  await wait('document.querySelector("#results-title")?.textContent === "Final Result" && !!document.querySelector("#result-query")',
+    "publication follows the server gate without a date transition");
   assert.equal(await evaluate('document.querySelector("#post-exam-title")?.innerText.includes("Final")'), false);
   t.diagnostic("Checked search, verification and result layout at " + viewportWidths.join(", ") + " px.");
+  const artworkVersion = sha256(readFileSync("public/images/result-template.png")).slice(0, 16);
+  assert.ok(artworkRequests.some(url => url.endsWith("?v=" + artworkVersion)), "Preview and download load the current version of the official artwork");
   assert.deepEqual(exceptions, []);
 });
