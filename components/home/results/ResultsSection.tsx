@@ -237,9 +237,9 @@ function ResultsDialog({ content, provisional, close, reset, onResult }: {
               {result ? <GraduationCap size={21} /> : <ShieldCheck size={21} />}
             </span>
             <h2 ref={heading} tabIndex={-1} id="results-dialog-title">
-              {result ? resultTitle(result, provisional) : "Security Verification"}
+              {result ? resultTitle(result) : "Security Verification"}
               {result?.status === "declared" && !provisional && (
-                <span lang="gu">પરીક્ષાનું પરિણામ</span>
+                <span lang="gu">કામચલાઉ પરિણામ</span>
               )}
             </h2>
           </div>
@@ -416,8 +416,8 @@ export default function ResultsSection() {
           <header className={styles.intro}>
             <div>
               <p className={styles.brandLabel}>Genius 360°</p>
-              <h2 id="results-title">{status.provisional ? "Provisional Result" : "Result"}</h2>
-              <p lang="gu" className={styles.introTranslation}>{status.provisional ? "કામચલાઉ પરિણામ" : "પરિણામ જુઓ"}</p>
+              <h2 id="results-title">Provisional Result</h2>
+              <p lang="gu" className={styles.introTranslation}>કામચલાઉ પરિણામ</p>
             </div>
             {status.provisional && (
               <aside id="final-result-announcement" className={styles.announcement} aria-label="Final result announcement">

@@ -8,10 +8,10 @@ import { formatStandard, provisionalNoticeEndsAt } from "@/lib/results/display";
 import { createResultPng, resultFilename } from "@/lib/results/png";
 import styles from "./results.module.css";
 
-export function resultTitle(result: StudentResult, provisional: boolean) {
+export function resultTitle(result: StudentResult) {
   if (result.status === "absent") return "Student Absent";
   if (result.status === "pending") return "Result Yet to Be Declared";
-  return provisional ? "Provisional Result" : "Result";
+  return "Provisional Result";
 }
 
 export default function ResultPreview({ result, provisional, findAnother }: {
@@ -98,8 +98,8 @@ function Summary({ result }: { result: DeclaredResult }) {
         <dd>{result.marks}<span>out of {result.maximum}</span></dd>
       </div>
       <div className={styles.scholarship}>
-        <dt><Award aria-hidden="true" size={15} /> Scholarship Percentage</dt>
-        <dd className={result.scholarship === null ? styles.pendingValue : undefined}>{result.scholarship ?? pendingLabel}</dd>
+        <dt><Award aria-hidden="true" size={15} /> Scholarship</dt>
+        <dd className={result.scholarship === null ? styles.pendingValue : undefined}>{result.scholarship ?? "Selected"}</dd>
       </div>
       <div className={styles.rank}>
         <dt><Medal aria-hidden="true" size={15} /> Rank</dt>

@@ -370,7 +370,7 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
   await send("Network.clearBrowserCookies");
   for (const [seat, name, values] of [
     ["LONG01", longEnglish, ["0", "out of 100", "15%", "To Be Declared"]],
-    ["LONG02", longGujarati, ["85.25", "out of 100", "847123456789", "To Be Declared"]],
+    ["LONG02", longGujarati, ["85.25", "out of 100", "847123456789", "Selected"]],
   ]) {
     await evaluate("window.qaText=[]");
     await find(seat);
@@ -396,7 +396,14 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
   const [, marksX, marksY] = sampleText.find(([text]) => text === "85");
   const [, maximumX, maximumY] = sampleText.find(([text]) => text === "out of 100");
   assert.ok(marksX === maximumX && marksY < maximumY, "The marks denominator is below the score");
-  assert.equal(sampleText.filter(([text]) => text === "To Be Declared").length, 2);
+  assert.equal(sampleText.filter(([text]) => text === "To Be Declared").length, 1);
+  assert.ok(sampleText.some(([text]) => text === "Scholarship"));
+  assert.ok(sampleText.some(([text]) => text === "Selected"));
+  assert.ok(sampleText.some(([text]) => text === "Rank"));
+  assert.ok(!sampleText.some(([text]) => text === "Scholarship Percentage"));
+  assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('dialog dl[aria-label="Result summary"] > div'),
+    card => [card.querySelector('dt').textContent.trim(), card.querySelector('dd').textContent.trim()])`),
+    [["Marks Obtained", "85out of 100"], ["Scholarship", "Selected"], ["Rank", "To Be Declared"]]);
   await click(download);
   const sampleFile = join(artifacts, "Genius360-Result-08EM001.png");
   for (let attempt = 0; attempt < 120 && !existsSync(sampleFile); attempt++) await delay(50);
@@ -417,9 +424,9 @@ test("responsive results, keyboard and audio, notice cutoff, and identical PNG d
   await verify();
   await wait("!!document.querySelector(" + q(note) + ")", "visible notice before the cutoff");
   statusDate = new Date(noteCutoff + 1000);
-  await wait('document.querySelector("#results-title")?.textContent === "Result" && !document.querySelector("#final-result-announcement") && !document.querySelector(' + q(note) + ')',
-    "retirement of the announcement, notice and provisional title without navigation", 12000);
-  assert.equal(await evaluate("document.querySelector(" + q(heading) + ").innerText"), "Result\nપરીક્ષાનું પરિણામ");
+  await wait('document.querySelector("#results-title")?.textContent === "Provisional Result" && !document.querySelector("#final-result-announcement") && !document.querySelector(' + q(note) + ')',
+    "retirement of the announcement and notice while preserving the provisional title without navigation", 12000);
+  assert.equal(await evaluate("document.querySelector(" + q(heading) + ").innerText"), "Provisional Result\nકામચલાઉ પરિણામ");
   assert.ok(await evaluate("!!document.querySelector(" + q(download) + ")"));
   assert.equal(await evaluate('document.querySelector("#post-exam-title")?.innerText.includes("Final")'), false);
   t.diagnostic("Checked search, verification and result layout at " + viewportWidths.join(", ") + " px.");

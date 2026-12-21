@@ -114,7 +114,7 @@ export async function createResultPng(result: DeclaredResult): Promise<Blob> {
   const cards = [
     { label: "Marks Obtained", value: String(result.marks), bg: "#0f2f63", fg: "#ffffff", size: 142,
       detail: "out of " + result.maximum },
-    { label: "Scholarship Percentage", value: result.scholarship ?? pendingLabel, bg: "#fdf0e4", fg: "#7a2b13", size: 64 },
+    { label: "Scholarship", value: result.scholarship ?? "Selected", bg: "#fdf0e4", fg: "#7a2b13", size: 64 },
     { label: "Rank", value: result.rank === null ? pendingLabel : String(result.rank), bg: "#e1f5eb", fg: "#0c503c", size: 64 },
   ];
   const card = artwork.cards;
