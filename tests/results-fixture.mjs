@@ -26,7 +26,7 @@ export function fixtureRows() {
     ["Absent B Fixture", "6", "ABS02", "ab", "", ""],
     ["Absent C Fixture", "6", "ABS03", "Ab", "", ""],
     ["Invalid Marks Fixture", "7", "BADP", "101", "20%", "4"],
-    ["Invalid Extras Fixture", "7", "BADQR", "54", "15%%", "-2"],
+    ["Formatted Scholarship Fixture", "7", "BADQR", "54", "12,50\u00a0%", "-2"],
     ...Array.from({ length: 304 }, (_, i) => [
       "Journey Fixture " + i, "6", "TEST" + String(i).padStart(4, "0"), "78", "10.75", "to be dec",
     ]),

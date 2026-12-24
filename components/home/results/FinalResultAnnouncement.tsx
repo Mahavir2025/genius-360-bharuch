@@ -1,15 +1,17 @@
+import { scholarshipNotice } from "@/lib/results/display";
 import styles from "./results.module.css";
 
 export default function FinalResultAnnouncement() {
   return (
-    <aside className={styles.finalAnnouncement} aria-label="Scholarship and rank announcement" data-final-result-announcement>
+    <aside className={styles.finalAnnouncement} aria-label="Scholarship and cash prize notice" data-final-result-announcement>
       <p lang="gu">
-        <strong>નોંધ:</strong>{" "}શિષ્યવૃત્તિની વિગતો અને વિદ્યાર્થીઓના અંતિમ ક્રમાંક (રેન્ક){" "}
-        <time dateTime="2026-12-24">ગુરુવાર, ૨૪ ડિસેમ્બર ૨૦૨૬</time>ના રોજ જાહેર કરવામાં આવશે.
+        <strong>નોંધ:</strong>{" "}શિષ્યવૃત્તિ <time dateTime={scholarshipNotice.dateTime}>૩૧ જાન્યુઆરી ૨૦૨૭</time> સુધી માન્ય રહેશે.{" "}
+        રોકડ પુરસ્કાર માટે પસંદ થયેલા વિદ્યાર્થીઓને આગળની પ્રક્રિયા અંગે ટૂંક સમયમાં જાણ કરવામાં આવશે.{" "}
+        તમારી સિદ્ધિ સોશિયલ મીડિયા પર શેર કરો!
       </p>
       <p lang="en">
-        <strong>Note:</strong>{" "}Scholarship details and final student ranks will be displayed on{" "}
-        <time dateTime="2026-12-24">Thursday, 24/12/2026</time>.
+        <strong>Note:</strong>{" "}{scholarshipNotice.opening}<time dateTime={scholarshipNotice.dateTime}>{scholarshipNotice.date}</time>.{" "}
+        {scholarshipNotice.prizes}{" "}{scholarshipNotice.share}
       </p>
     </aside>
   );

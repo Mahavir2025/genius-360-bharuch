@@ -90,13 +90,13 @@ test("search and result API validate formats, student binding, replay and sessio
   });
 
   for (const [seat, expected] of [
-    ["00008", { marks: 85, scholarship: "15%", rank: null }],
+    ["00008", { marks: 85, scholarship: "15", rank: null }],
     ["SEAT15", { marks: 85, scholarship: "15%", rank: 2 }],
     ["GUJ090", { marks: 91.5, scholarship: "12.5%", rank: 3 }],
-    ["ZERO0", { marks: 0, scholarship: "0%", rank: 1 }],
+    ["ZERO0", { marks: 0, scholarship: "0", rank: 1 }],
     ["WAIT0", { status: "pending" }], ["ABS01", { status: "absent" }],
     ["ABS02", { status: "absent" }], ["ABS03", { status: "absent" }],
-    ["BADQR", { marks: 54, scholarship: null, rank: null }],
+    ["BADQR", { marks: 54, scholarship: "12,50\u00a0%", rank: null }],
   ]) {
     const response = await verify(twin, await select(app, seat));
     assert.equal(response.status, 200, seat);
@@ -243,7 +243,7 @@ test("shared cache refreshes edits within 60 seconds and backs off on Sheets 429
   const apps = await Promise.all([start(), start()]);
   const selected = await select(apps[0], "08EM001");
   assert.equal((await verify(apps[1], selected)).body.marks, 85);
-  state.rows[0].splice(3, 3, "88", "17.5", "4");
+  state.rows[0].splice(3, 3, "88", "17.50%", "4");
   assert.equal((await verify(apps[1], selected)).body.scholarship, null);
   const key = "g360:results:" + namespace + ":snapshot:v1:data";
   const ttl = await client.pTTL(key);
@@ -253,7 +253,7 @@ test("shared cache refreshes edits within 60 seconds and backs off on Sheets 429
   await delay(ttl + 50);
   const corrected = await verify(apps[0], await select(apps[1], "08EM001"));
   assert.equal(corrected.body.marks, 88);
-  assert.equal(corrected.body.scholarship, "17.5%");
+  assert.equal(corrected.body.scholarship, "17.50%");
   assert.equal(corrected.body.rank, 4);
   assert.equal(state.sheetReads, 2);
 

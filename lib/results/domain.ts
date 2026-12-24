@@ -59,15 +59,6 @@ function boundedDecimal(value: string, maximum: number): number | null {
   return number;
 }
 
-function decimalDisplay(value: string) {
-  const [whole, fraction = ""] = value.split(".");
-  const integer = whole.replace(/^0+(?=\d)/, "") || "0";
-  const places = fraction.replace(/0+$/, "");
-  return places ? integer + "." + places : integer;
-}
-
-const officePending = (value: string) => /^(?:to be dec(?:lared)?)?$/i.test(normalizeText(value));
-
 export function resultFromRow(row: SheetRow): StudentResult | null {
   const student = studentFromRow(row);
   const marks = normalizeText(row[3]);
@@ -78,13 +69,12 @@ export function resultFromRow(row: SheetRow): StudentResult | null {
   const obtained = boundedDecimal(marks, maximum);
   if (obtained === null) return null;
 
-  const percent = normalizeText(row[4]).replace(/\s*%$/, "");
-  const scholarship = officePending(row[4]) ? null : boundedDecimal(percent, 100);
+  const scholarship = row[4];
   const rankText = normalizeText(row[5]);
   const rank = /^\d+$/.test(rankText) ? Number(rankText) : 0;
   return {
     ...student, status: "declared", marks: obtained, maximum,
-    scholarship: scholarship === null ? null : decimalDisplay(percent) + "%",
+    scholarship: scholarship.trim() ? scholarship : null,
     rank: Number.isSafeInteger(rank) && rank > 0 ? rank : null,
   };
 }

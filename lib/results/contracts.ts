@@ -1,7 +1,7 @@
 export const resultsId = "results";
 export const captchaDigits = 4;
 export const captchaSeconds = 120;
-export const pendingLabel = "To Be Declared";
+export const emptyScholarship = "—";
 
 export type Student = { name: string; standard: string; seatNumber: string };
 export type Selection = Student & { reference: string };

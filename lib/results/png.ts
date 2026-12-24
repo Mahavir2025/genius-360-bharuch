@@ -1,5 +1,5 @@
 import { resultArtwork } from "./artwork";
-import { pendingLabel, type DeclaredResult } from "./contracts";
+import { emptyScholarship, type DeclaredResult } from "./contracts";
 import { formatStandard } from "./display";
 
 const font = '"Genius Gujarati", "Nirmala UI", "Gujarati Sangam MN", Arial, sans-serif';
@@ -75,7 +75,8 @@ export async function createResultPng(result: DeclaredResult): Promise<Blob> {
   const artwork = resultArtwork;
   const image = new Image();
   image.src = artwork.src;
-  await Promise.all([image.decode(), document.fonts.load("800 72px " + font, result.name + result.standard)]);
+  const resultText = result.name + result.standard + (result.scholarship ?? "");
+  await Promise.all([image.decode(), document.fonts.load("800 72px " + font, resultText)]);
   if (image.naturalWidth !== artwork.width || image.naturalHeight !== artwork.height) throw Error("Artwork dimensions");
   const canvas = document.createElement("canvas");
   canvas.width = artwork.width;
@@ -111,25 +112,24 @@ export async function createResultPng(result: DeclaredResult): Promise<Blob> {
   drawFitted(context, formatStandard(result.standard), 1008, identity.y + 56, 51, identity.x + identity.width - 1031);
   context.textAlign = "center";
 
+  const card = artwork.cards;
+  const marksWidth = (card.width - 2 * card.gap) / 3;
   const cards = [
     { label: "Marks Obtained", value: String(result.marks), bg: "#0f2f63", fg: "#ffffff", size: 142,
-      detail: "out of " + result.maximum },
-    { label: "Scholarship", value: result.scholarship ?? "Selected", bg: "#fdf0e4", fg: "#7a2b13", size: 64 },
-    { label: "Rank", value: result.rank === null ? pendingLabel : String(result.rank), bg: "#e1f5eb", fg: "#0c503c", size: 64 },
+      detail: "out of " + result.maximum, left: card.x, width: marksWidth },
+    { label: "Scholarship", value: result.scholarship ?? emptyScholarship, bg: "#fdf0e4", fg: "#7a2b13", size: 64,
+      left: card.x + marksWidth + card.gap, width: card.width - marksWidth - card.gap },
   ];
-  const card = artwork.cards;
-  const cardWidth = (card.width - card.gap * (cards.length - 1)) / cards.length;
-  cards.forEach(({ label, value, bg, fg, size, detail }, index) => {
-    const left = card.x + (cardWidth + card.gap) * index;
+  cards.forEach(({ label, value, bg, fg, size, detail, left, width }) => {
     context.fillStyle = bg;
     context.beginPath();
-    context.roundRect(left, card.y, cardWidth, card.height, 21);
+    context.roundRect(left, card.y, width, card.height, 21);
     context.fill();
     context.fillStyle = fg;
-    const center = left + cardWidth / 2;
-    drawFitted(context, label, center, card.y + (detail ? 43 : 51), 34, cardWidth - 34, 700);
-    drawFitted(context, value, center, card.y + (detail ? 166 : 149), value === pendingLabel ? 50 : size, cardWidth - 42);
-    if (detail) drawFitted(context, detail, center, card.y + 211, 40, cardWidth - 38, 700);
+    const center = left + width / 2;
+    drawFitted(context, label, center, card.y + (detail ? 43 : 51), 34, width - 34, 700);
+    drawFitted(context, value, center, card.y + (detail ? 166 : 149), size, width - 42);
+    if (detail) drawFitted(context, detail, center, card.y + 211, 40, width - 38, 700);
   });
   context.restore();
 

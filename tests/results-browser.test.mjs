@@ -234,14 +234,14 @@ test("final results, responsive layout, keyboard and audio, manual publication g
     ].join("\n"),
   });
   const announcementText = [
-    "નોંધ: શિષ્યવૃત્તિની વિગતો અને વિદ્યાર્થીઓના અંતિમ ક્રમાંક (રેન્ક) ગુરુવાર, ૨૪ ડિસેમ્બર ૨૦૨૬ના રોજ જાહેર કરવામાં આવશે.",
-    "Note: Scholarship details and final student ranks will be displayed on Thursday, 24/12/2026.",
+    "નોંધ: શિષ્યવૃત્તિ ૩૧ જાન્યુઆરી ૨૦૨૭ સુધી માન્ય રહેશે. રોકડ પુરસ્કાર માટે પસંદ થયેલા વિદ્યાર્થીઓને આગળની પ્રક્રિયા અંગે ટૂંક સમયમાં જાણ કરવામાં આવશે. તમારી સિદ્ધિ સોશિયલ મીડિયા પર શેર કરો!",
+    "Note: The scholarship is valid until 31 January 2027. Students selected for cash prizes will be contacted shortly regarding the next steps. Celebrate your achievement and share it on social media!",
   ];
   async function checkAnnouncements() {
     assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("#results > div > header [data-final-result-announcement] p"), p => p.textContent.replace(/\\s+/g, " ").trim())'), announcementText);
     if (await evaluate('!!document.querySelector("dialog [data-result-preview]")')) {
       assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("dialog [data-final-result-announcement] p"), p => p.textContent.replace(/\\s+/g, " ").trim())'), announcementText);
-      assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("dialog [data-final-result-announcement] time"), t => t.dateTime)'), ["2026-12-24", "2026-12-24"]);
+      assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("dialog [data-final-result-announcement] time"), t => t.dateTime)'), ["2027-01-31", "2027-01-31"]);
     }
     assert.equal(await evaluate('Array.from(document.querySelectorAll("h1,h2,h3")).some(h => /Provisional Result|કામચલાઉ પરિણામ/.test(h.textContent))'), false);
     assert.equal(await evaluate('!!document.querySelector("#final-result-announcement, #results-important-note")'), false);
@@ -302,7 +302,8 @@ test("final results, responsive layout, keyboard and audio, manual publication g
     "ctx.drawImage(image,0,0);const after=ctx.getImageData(0,0,1414,2000).data;",
     "let changed=0, outside=0;",
     "for(let i=0;i<after.length;i+=4){if(before[i]===after[i]&&before[i+1]===after[i+1]&&before[i+2]===after[i+2]&&before[i+3]===after[i+3]) continue;",
-    " const x=(i/4)%1414,y=Math.floor(i/4/1414);changed++;if(x<65||x>=1333||y<769||y>=1231)outside++;}",
+    " const x=(i/4)%1414,y=Math.floor(i/4/1414);changed++;",
+    " if(x<65||x>=1333||y<769||y>=1231)outside++;}",
     "const blob=await fetch(image.src).then(r=>r.blob());",
     "const binary=Array.from(new Uint8Array(await blob.arrayBuffer()),v=>String.fromCharCode(v)).join('');",
     "return {width:image.naturalWidth,height:image.naturalHeight,sameUrl:anchor.href===image.src,changed,outside,data:btoa(binary),",
@@ -313,7 +314,8 @@ test("final results, responsive layout, keyboard and audio, manual publication g
   assert.equal(preview.outside, 0);
   const drawn = preview.draws.map(([text]) => text);
   assert.ok(drawn.join(" ").includes(longName));
-  for (const expected of ["GUJ090", "Standard", "8", "91.5", "out of 100", "12.5%", "3"]) assert.ok(drawn.includes(expected));
+  for (const expected of ["GUJ090", "Standard", "8", "91.5", "out of 100", "12.5%"]) assert.ok(drawn.includes(expected));
+  assert.ok(!drawn.includes("Rank") && !drawn.includes("3"));
   assert.ok(!drawn.includes("91.5 / 100"));
   for (const [label, value] of [["Seat Number", "GUJ090"], ["Standard", "8"]]) {
     const [, labelX, labelY] = preview.draws.find(([text]) => text === label);
@@ -393,8 +395,8 @@ test("final results, responsive layout, keyboard and audio, manual publication g
   }
   await send("Network.clearBrowserCookies");
   for (const [seat, name, values] of [
-    ["LONG01", longEnglish, ["0", "out of 100", "15%", "To Be Declared"]],
-    ["LONG02", longGujarati, ["85.25", "out of 100", "847123456789", "Selected"]],
+    ["LONG01", longEnglish, ["0", "out of 100", "15%"]],
+    ["LONG02", longGujarati, ["85.25", "out of 100", "—"]],
   ]) {
     await evaluate("window.qaText=[]");
     await find(seat);
@@ -412,7 +414,7 @@ test("final results, responsive layout, keyboard and audio, manual publication g
   await evaluate("window.qaText=[]");
   await find("08EM001");
   await verify();
-  await wait("document.querySelector(" + q(image) + ")?.complete", "sample with pending scholarship and rank");
+  await wait("document.querySelector(" + q(image) + ")?.complete", "sample with blank scholarship");
   const sampleText = await evaluate("window.qaText");
   const [, nameLabelX, nameLabelY] = sampleText.find(([text]) => text === "Student Name");
   const [, nameX, nameY] = sampleText.find(([text]) => text === "Arya Fixture");
@@ -420,18 +422,16 @@ test("final results, responsive layout, keyboard and audio, manual publication g
   const [, marksX, marksY] = sampleText.find(([text]) => text === "85");
   const [, maximumX, maximumY] = sampleText.find(([text]) => text === "out of 100");
   assert.ok(marksX === maximumX && marksY < maximumY, "The marks denominator is below the score");
-  assert.equal(sampleText.filter(([text]) => text === "To Be Declared").length, 1);
   assert.ok(sampleText.some(([text]) => text === "Scholarship"));
-  assert.ok(sampleText.some(([text]) => text === "Selected"));
-  assert.ok(sampleText.some(([text]) => text === "Rank"));
-  assert.ok(!sampleText.some(([text]) => text === "Scholarship Percentage"));
+  assert.ok(sampleText.some(([text]) => text === "—"));
+  assert.ok(!sampleText.some(([text]) => text === "Rank" || text === "Selected"));
   assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('dialog dl[aria-label="Result summary"] > div'),
     card => [card.querySelector('dt').textContent.trim(), card.querySelector('dd').textContent.trim()])`),
-    [["Marks Obtained", "85out of 100"], ["Scholarship", "Selected"], ["Rank", "To Be Declared"]]);
+    [["Marks Obtained", "85out of 100"], ["Scholarship", "—"]]);
   await click(download);
   const sampleFile = join(artifacts, "Genius360-Result-08EM001.png");
   for (let attempt = 0; attempt < 120 && !existsSync(sampleFile); attempt++) await delay(50);
-  assert.ok(existsSync(sampleFile), "The pending scholarship and rank sample was downloaded");
+  assert.ok(existsSync(sampleFile), "The blank scholarship sample was downloaded");
   const samplePreviewHash = await evaluate(`(async () => {
     const blob = await fetch(document.querySelector(${q(image)}).src);
     const hash = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());

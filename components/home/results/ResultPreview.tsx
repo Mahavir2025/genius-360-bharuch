@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Award, Download, FileChartColumnIncreasing, Medal, Search } from "lucide-react";
-import { pendingLabel, type DeclaredResult, type StudentResult } from "@/lib/results/contracts";
+import { ArrowUpRight, Award, Download, FileChartColumnIncreasing, Search } from "lucide-react";
+import { emptyScholarship, type DeclaredResult, type StudentResult } from "@/lib/results/contracts";
 import { resultArtwork } from "@/lib/results/artwork";
 import { formatStandard } from "@/lib/results/display";
 import { createResultPng, resultFilename } from "@/lib/results/png";
@@ -100,11 +100,7 @@ function Summary({ result }: { result: DeclaredResult }) {
       </div>
       <div className={styles.scholarship}>
         <dt><Award aria-hidden="true" size={15} /> Scholarship</dt>
-        <dd className={result.scholarship === null ? styles.pendingValue : undefined}>{result.scholarship ?? "Selected"}</dd>
-      </div>
-      <div className={styles.rank}>
-        <dt><Medal aria-hidden="true" size={15} /> Rank</dt>
-        <dd className={result.rank === null ? styles.pendingValue : undefined}>{result.rank ?? pendingLabel}</dd>
+        <dd>{result.scholarship ?? emptyScholarship}</dd>
       </div>
     </dl>
   );

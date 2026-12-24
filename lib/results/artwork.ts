@@ -1,5 +1,5 @@
 export const resultArtwork = {
-  src: "/images/result-template.png?v=089bf00b1be0b60a",
+  src: "/images/result-template.png?v=fc82f301100ee0c8",
   width: 1414,
   height: 2000,
   panel: { x: 65, y: 769, width: 1268, height: 462 },

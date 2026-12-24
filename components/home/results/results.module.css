@@ -465,7 +465,7 @@
 
 .summary {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: .45rem;
 }
 
@@ -476,9 +476,8 @@
   border-radius: .75rem;
 }
 
-.summary .marks { grid-column: 1 / -1; color: white; background: var(--navy); }
+.summary .marks { color: white; background: var(--navy); }
 .summary .scholarship { color: #693a16; background: #fff1db; border-color: #f5dfba; }
-.summary .rank { color: #18543c; background: #e5f5eb; border-color: #cde9da; }
 
 .summary dt {
   display: flex;
@@ -502,7 +501,6 @@
 
 .summary .marks dd { font-size: clamp(1.65rem, 5vw, 2.3rem); }
 .summary .marks dd span { display: block; margin-top: .22rem; color: #d8e6ff; font-size: .72rem; }
-.summary .pendingValue { font-size: .88rem; line-height: 1.25; }
 
 .artworkFrame {
   position: relative;
@@ -549,7 +547,7 @@
 
 @media (min-width: 375px) {
   .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .summary .marks { grid-column: auto; }
+  .summary .scholarship { grid-column: span 2; }
 }
 
 @media (min-width: 620px) {
